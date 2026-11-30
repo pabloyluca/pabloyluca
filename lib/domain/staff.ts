@@ -392,6 +392,13 @@ async function catalog(d: DB, action: string, raw: unknown) {
   )[0];
 }
 async function inventory(d: DB, action: string, raw: unknown, s: Settings) {
+  if (action === "sauce.save") {
+    const v = z.object({ id, basilGrams: pos.nullable(), oilMl: pos.nullable(), yieldGrams: pos.nullable() }).strict().parse(raw);
+    const result = await d.query<{id: string}>(`update ingredients set mother_formula=mother_formula || $2::jsonb
+      where id=$1 and mother_formula->>'kind'='salsa' returning id`, [v.id, JSON.stringify({ basilGrams: v.basilGrams, oilMl: v.oilMl, yieldGrams: v.yieldGrams })]);
+    requireState(result.length, "Receta madre desconocida.");
+    return result[0];
+  }
   if (action === "recipe.save") {
     const v = z
       .object({
@@ -424,6 +431,12 @@ async function inventory(d: DB, action: string, raw: unknown, s: Settings) {
       "Antes de confirmar el costo completo, registra masa, toppings y empaque.",
     );
     const all = await ingredients(d);
+    for (const ingredient of all) {
+      const f = ingredient.motherFormula;
+      if (f?.kind !== "salsa" || !v.items.some(item => item.ingredientId === ingredient.id)) continue;
+      requireState(!v.items.some(item => item.category === "salsa" && [f.tomatoId,f.basilId,f.oilId].includes(item.ingredientId)),
+        "Los ingredientes de la salsa se costean en su receta madre.");
+    }
     await d.query(
       `update products set diet_verified=false where id=$1 and exists(
       select ingredient_id from recipe_items where product_id=$1
@@ -432,7 +445,7 @@ async function inventory(d: DB, action: string, raw: unknown, s: Settings) {
       [v.productId, arr(v.items.map((item) => item.ingredientId))],
     );
     await d.query(
-      "insert into recipes(product_id,complete) values($1,$2) on conflict(product_id) do update set complete=excluded.complete",
+      "insert into recipes(product_id,complete,cost_updated_at) values($1,$2,now()) on conflict(product_id) do update set complete=excluded.complete,cost_updated_at=now()",
       [v.productId, v.complete],
     );
     if (v.costPending !== undefined)
@@ -798,7 +811,7 @@ export async function mutate(
   return (await db()).tx(async (d) => {
     if (isCatalogCMS()) {
       requireState(["ADMIN","OWNER"].includes(role), "Permisos insuficientes.", 403);
-      const editable = action.startsWith("product.") || ["settings.save","channel.presentation","channel.save","zone.save","promotion.save","recipe.save","ingredient.save"].includes(action);
+      const editable = action.startsWith("product.") || ["settings.save","channel.presentation","channel.save","zone.save","promotion.save","recipe.save","sauce.save","ingredient.save"].includes(action);
       requireState(editable,"Esta operación requiere habilitar la cocina.",409);
       await d.query("select set_config('pl.staff_id', $1, true)",[id.parse(actor)]);
     }
@@ -836,6 +849,7 @@ export async function mutate(
       [
         "ingredient.save",
         "movement.create",
+        "sauce.save",
         "purchase.create",
         "recipe.save",
       ].includes(action)

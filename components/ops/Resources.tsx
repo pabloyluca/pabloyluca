@@ -1,4 +1,6 @@
 "use client";
+import { MotherRecipes } from "./MotherRecipes";
+import { CostMatrix } from "./CostMatrix";
 import { useState, type FormEvent } from "react";
 import {
   AlertTriangle,
@@ -127,8 +129,8 @@ function CheeseContribution({ data }: { data: AdminData }) {
     return null;
   const portion = portionFor(data, plant);
   if (!portion) return null;
-  const baseCost = Math.round(base.unitCost * portion);
-  const plantCost = Math.round(plant.unitCost * portion);
+  const baseCost = base.unitCost * portion;
+  const plantCost = plant.unitCost * portion;
   const delta = plantCost - baseCost;
   return (
     <Panel title="Sustitución de queso">
@@ -148,7 +150,7 @@ function CheeseContribution({ data }: { data: AdminData }) {
           <p key={c.id}>
             {c.name} ({formatNum(c.commission!)} %) ·{" "}
             {money(
-              surcharge - Math.round((surcharge * c.commission!) / 100) - delta,
+              surcharge - (surcharge * c.commission!) / 100 - delta,
             )}
           </p>
         ))}
@@ -174,9 +176,11 @@ export function Recipes({ data, mutate }: Props) {
         >
           <Calculator size={16} /> Simulador de rentabilidad
         </button>
+        <button className={mode === "madres" ? "selected" : ""} onClick={() => setMode("madres")}>Recetas madre</button>
       </div>
-      {mode === "sim" ? (
+      {mode === "madres" ? <MotherRecipes ingredients={data.ingredients} mutate={mutate} /> : mode === "sim" ? (
         <>
+          <CostMatrix data={data} />
           <CheeseContribution data={data} />
           <Simulator data={data} />
         </>
@@ -186,7 +190,8 @@ export function Recipes({ data, mutate }: Props) {
             .filter((p) => !p.archived)
             .map((p) => {
               const r = data.recipes.find((x) => x.productId === p.id),
-                complete = r?.cost != null;
+                complete = r?.cost != null,
+                production = (r?.toppingCost ?? 0) + (r?.motherCost ?? 0) + (r?.packagingCost ?? 0);
               return (
                 <Panel key={p.id} title={p.name}>
                   <div className="op-feature">
@@ -222,17 +227,16 @@ export function Recipes({ data, mutate }: Props) {
                             {c.name} · Contribución bruta{" "}
                             {money(
                               price -
-                                Math.round((price * c.commission!) / 100) -
-                                r.cost!,
+                                (price * c.commission!) / 100 - production,
                             )}
                           </p>
                         );
                       })}
                   {complete ? (
                     <p>
-                      Contribución bruta directa · {money(p.price - r.cost!)} ·{" "}
+                      Contribución directa · {money(p.price - production)} ·{" "}
                       {p.price
-                        ? Math.round(((p.price - r.cost!) / p.price) * 100)
+                        ? Math.round(((p.price - production) / p.price) * 100)
                         : 0}
                       %
                     </p>
@@ -280,9 +284,7 @@ function RecipeEditor({
       ? ing.unitCost * r.quantity * (factors[r.unit] ?? 0)
       : null;
   });
-  const total = Math.round(
-    Number(costs.reduce<number>((n, v) => n + (v ?? 0), 0).toFixed(4)),
-  );
+  const total = costs.reduce<number>((n, v) => n + (v ?? 0), 0);
   async function save(e: FormEvent) {
     e.preventDefault();
     if (
@@ -366,7 +368,7 @@ function RecipeEditor({
               </div>
               <div className="op-row">
                 <small>
-                  Costo ·{" "}
+                  {ing?.unit === "g" && <>{formatNum(Math.round(r.quantity * factors[r.unit] / factors.oz * 100) / 100)} oz de peso · </>}Costo ·{" "}
                   {money(costs[idx] == null ? null : Math.round(costs[idx]!))}
                 </small>
                 <button
@@ -425,6 +427,7 @@ function RecipeEditor({
             {money(costs.some((value) => value != null) ? total : null)}
           </strong>
         </div>
+        <p>Contribución directa estimada · {money(product.price - total)} · Margen {product.price ? formatNum((product.price - total) / product.price * 100) + "%" : "Pendiente"}</p>
         <label className="op-check">
           <input
             type="checkbox"
@@ -470,7 +473,7 @@ function Simulator({ data }: { data: AdminData }) {
     cost: "Costo de ingredientes (MXN)",
     platform: "Comisión de plataforma (%)",
     processing: "Procesamiento (%)",
-    pack: "Empaque adicional (MXN)",
+    pack: "Empaque (MXN)",
     discount: "Descuento (MXN)",
     extra: "Otros costos variables (MXN)",
     target: "Margen objetivo (%)",
@@ -503,7 +506,8 @@ function Simulator({ data }: { data: AdminData }) {
             setInputs({
               ...inputs,
               price: pd ? String(pd.price / 100) : "",
-              cost: r?.cost != null ? String(r.cost / 100) : "",
+              cost: r?.cost != null ? String(((r.toppingCost ?? 0) + (r.motherCost ?? 0)) / 100) : "",
+              pack: String((r?.packagingCost ?? 0) / 100),
             });
           }}
         >
@@ -546,7 +550,7 @@ function Simulator({ data }: { data: AdminData }) {
           ["Ingreso bruto", out(v("price"))],
           ["Ingreso tras descuentos y comisiones", out(after)],
           ["Costo de producción", out(production)],
-          ["Utilidad por pizza", out(profit)],
+          ["Contribución por pizza", out(profit)],
           [
             "Margen",
             valid ? formatNum((profit / gross) * 100) + "%" : "Pendiente",
@@ -653,9 +657,7 @@ export function Inventory({ data, mutate }: Props) {
               {i.referencePrice != null && (
                 <p>Compra regular de referencia · {money(i.referencePrice)}</p>
               )}
-              {(i.cheeseRole === "vegan" || i.referencePrice != null) && (
-                <PortionCost data={data} ingredient={i} />
-              )}
+              <PortionCost data={data} ingredient={i} />
               <p className="op-muted">
                 Mínimo · {formatNum(i.minimum)} {i.unit}
               </p>

@@ -90,7 +90,7 @@ export function SalesChannelEditor({
   }
   const maximum = savingsRange(
     data.products,
-    platforms.map((p) => p.prices),
+    platforms.filter(p => p.card.visible).map((p) => p.prices),
   );
   return (
     <form
@@ -142,30 +142,9 @@ export function SalesChannelEditor({
             </Field>
           ))}
           <Field label="Ahorro anunciado (%)">
-            <input
-              required
-              type="number"
-              min="0"
-              max="100"
-              step="0.01"
-              value={direct.percent}
-              onChange={(e) =>
-                setDirect({ ...direct, percent: Number(e.target.value) })
-              }
-            />
+            <output>{maximum == null ? "Pendiente" : Math.max(0, Math.floor(maximum * 100) / 100) + "%"}</output>
           </Field>
         </div>
-        {direct.showPercent && (
-          <p className="op-hint" role="status">
-            {maximum === null
-              ? "Faltan precios por plataforma para verificar el ahorro anunciado."
-              : Math.abs(direct.percent - maximum) > 0.005
-                ? "Revisa el porcentaje anunciado. El ahorro máximo con los precios configurados es " +
-                  maximum.toFixed(2) +
-                  "%."
-                : "El ahorro anunciado coincide con los precios configurados."}
-          </p>
-        )}
       </Panel>
       {platforms.map(({ id, card, prices }, index) => (
         <Panel

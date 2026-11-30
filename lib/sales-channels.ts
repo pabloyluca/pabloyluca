@@ -10,7 +10,7 @@ export const defaultDirect = {
   visible: true,
   eyebrow: "De nuestro horno a tu mesa",
   heading: "Ordena aquí y ahorra hasta",
-  percent: 30,
+  percent: 0,
   showPercent: true,
   promo: "Los mejores precios, directo con nosotros.",
   coverage: "Entregas limitadas en zona Huayacán.",
@@ -34,9 +34,10 @@ export function defaultPlatform(id: PlatformId) {
 export type PlatformCard = ReturnType<typeof defaultPlatform>;
 type ChannelRow = {
   id: string;
+  productPrices?: Record<string, number>;
   presentation?: Partial<DirectBanner & PlatformCard>;
 };
-export function storefrontChannels(rows: ChannelRow[]) {
+export function storefrontChannels(rows: ChannelRow[], products: {id:string;price:number;archived:boolean}[] = []) {
   const direct = rows.find((row) => row.id === "store")?.presentation;
   const platforms = platformIds
     .map((id) => {
@@ -48,7 +49,9 @@ export function storefrontChannels(rows: ChannelRow[]) {
     })
     .filter((card) => card.visible)
     .sort((a, b) => a.position - b.position);
-  return { direct: { ...defaultDirect, ...direct }, platforms };
+  const maximum = savingsRange(products, platforms.map(card => rows.find(row => row.id === card.id)?.productPrices ?? {}));
+  const percent = maximum == null ? 0 : Math.max(0, Math.floor(maximum * 100) / 100);
+  return { direct: { ...defaultDirect, ...direct, percent, showPercent: (direct?.showPercent ?? true) && percent > 0 }, platforms };
 }
 export type StorefrontChannels = ReturnType<typeof storefrontChannels>;
 

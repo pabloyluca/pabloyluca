@@ -1,22 +1,70 @@
 {
+  "commercial": {
+    "direct": {
+      "visible": true,
+      "eyebrow": "De nuestro horno a tu mesa",
+      "heading": "Ordena aquí y ahorra hasta",
+      "percent": 15.87,
+      "showPercent": true,
+      "promo": "Los mejores precios, directo con nosotros.",
+      "coverage": "Entregas limitadas en zona Huayacán.",
+      "cta": "Ordenar ahora",
+      "closed": "Cocina cerrada · Puedes consultar el menú."
+    },
+    "platforms": [
+      {
+        "visible": true,
+        "enabled": false,
+        "url": "",
+        "description": "Entrega a domicilio",
+        "cta": "Ordenar en Rappi",
+        "includesShipping": false,
+        "legend": "",
+        "position": 0,
+        "id": "rappi"
+      },
+      {
+        "visible": true,
+        "enabled": false,
+        "url": "",
+        "description": "Entrega a domicilio",
+        "cta": "Ordenar en Uber Eats",
+        "includesShipping": false,
+        "legend": "",
+        "position": 1,
+        "id": "uber"
+      },
+      {
+        "visible": true,
+        "enabled": false,
+        "url": "",
+        "description": "Entrega a domicilio",
+        "cta": "Ordenar en DiDi Food",
+        "includesShipping": false,
+        "legend": "",
+        "position": 2,
+        "id": "didi"
+      }
+    ]
+  },
   "settings": {
     "open": false,
     "pickup": true,
     "delivery": false,
+    "veganSurcharge": 1500,
     "homeTitle": "Pizza artesanal como en Italia",
     "homeDescription": "Masa de fermentación lenta, ingredientes reales y el sabor que se comparte.",
     "banner": "",
     "hours": "",
-    "businessName": "Pablo & Luca",
-    "veganSurcharge": 1500
+    "businessName": "Pablo & Luca"
   },
   "products": [
     {
       "id": "00000000-0000-4000-8001-000000000001",
       "name": "Margherita",
       "description": "Tomate, mozzarella, albahaca fresca y aceite de oliva extra virgen.",
-      "price": 14900,
-      "image": "/media/catalogo-v3/margherita.webp",
+      "price": 13900,
+      "image": "/media/catalogo-v21/margherita.webp",
       "ingredients": [
         "Tomate",
         "Mozzarella",
@@ -50,7 +98,7 @@
       "name": "Pepperoni",
       "description": "Tomate, mozzarella y pepperoni.",
       "price": 14900,
-      "image": "/media/catalogo-v2/pepperoni.webp",
+      "image": "/media/catalogo-v21/pepperoni.webp",
       "ingredients": [
         "Tomate",
         "Mozzarella",
@@ -79,10 +127,10 @@
     },
     {
       "id": "00000000-0000-4000-8001-000000000003",
-      "name": "Pepperoni & Aceitunas",
+      "name": "Pepperoni & Olive",
       "description": "Tomate, mozzarella, pepperoni y aceitunas negras.",
       "price": 15900,
-      "image": "/media/catalogo-v2/pepperoni-olivas.webp",
+      "image": "/media/catalogo-v21/pepperoni-olive.webp",
       "ingredients": [
         "Tomate",
         "Mozzarella",
@@ -152,7 +200,7 @@
       "name": "Salmone",
       "description": "Salmón, arúgula, queso cremoso y ralladura de limón.",
       "price": 25900,
-      "image": "/media/catalogo-v2/salmone.webp",
+      "image": "/media/catalogo-v21/salmone.webp",
       "ingredients": [
         "Salmón",
         "Arúgula",
@@ -182,22 +230,23 @@
     {
       "id": "00000000-0000-4000-8001-000000000006",
       "name": "Tonno",
-      "description": "Atún en lajas, mozzarella, arúgula, tomates cherry y aceite de oliva.",
-      "price": 19900,
-      "image": "/media/catalogo-v2/tonno.webp",
+      "description": "Masa artesanal con salsa de tomate, mozzarella, atún premium de corte sashimi, arúgula y aceite de oliva extra virgen.",
+      "price": 24900,
+      "image": "/media/catalogo-v21/tonno.webp",
       "ingredients": [
-        "Atún en lajas",
+        "Masa artesanal",
+        "Salsa de tomate",
         "Mozzarella",
+        "Atún premium de corte sashimi",
         "Arúgula",
-        "Tomates cherry",
-        "Aceite de oliva"
+        "Aceite de oliva extra virgen"
       ],
       "removable": [
-        "Atún en lajas",
+        "Salsa de tomate",
         "Mozzarella",
+        "Atún premium de corte sashimi",
         "Arúgula",
-        "Tomates cherry",
-        "Aceite de oliva"
+        "Aceite de oliva extra virgen"
       ],
       "archived": false,
       "position": 6,
@@ -218,11 +267,11 @@
     {
       "id": "00000000-0000-4000-8001-000000000007",
       "name": "Bosco Vegana",
-      "description": "Hongos frescos, aceitunas negras, queso vegano y arúgula fresca sobre nuestra masa de fermentación lenta, con salsa de tomate y aceite de oliva extra virgen.",
-      "price": 18900,
+      "description": "Hongos frescos, aceitunas negras, queso vegano y arúgula fresca sobre nuestra masa artesanal, con salsa de tomate y aceite de oliva extra virgen.",
+      "price": 17900,
       "image": "/media/catalogo-v2/bosco-vegana.webp",
       "ingredients": [
-        "Masa de fermentación lenta",
+        "Masa artesanal",
         "Salsa de tomate",
         "Queso vegano GÜD",
         "Champiñones",
@@ -248,6 +297,104 @@
       "cheeseLabels": [],
       "standardAvailable": true,
       "veganAvailable": false
+    },
+    {
+      "id": "00000000-0000-4000-8001-000000000008",
+      "name": "Olive Nere",
+      "description": "Salsa de tomate, Mozzarella, Aceitunas negras.",
+      "price": 14900,
+      "image": "/media/catalogo-v21/olive-nere.webp",
+      "ingredients": [
+        "Salsa de tomate",
+        "Mozzarella",
+        "Aceitunas negras"
+      ],
+      "removable": [
+        "Salsa de tomate",
+        "Mozzarella",
+        "Aceitunas negras"
+      ],
+      "archived": false,
+      "position": 8,
+      "available": true,
+      "slug": "olive-nere",
+      "category": "Pizzas artesanales",
+      "sizeCm": 30,
+      "cheeseMode": "swap",
+      "dietClass": "option",
+      "dietVerified": false,
+      "canSwap": true,
+      "cheeseLabels": [
+        "Mozzarella"
+      ],
+      "standardAvailable": true,
+      "veganAvailable": true
+    },
+    {
+      "id": "00000000-0000-4000-8001-000000000009",
+      "name": "Funghi",
+      "description": "Salsa de tomate, Mozzarella, Champiñones.",
+      "price": 14900,
+      "image": "/media/catalogo-v21/funghi.webp",
+      "ingredients": [
+        "Salsa de tomate",
+        "Mozzarella",
+        "Champiñones"
+      ],
+      "removable": [
+        "Salsa de tomate",
+        "Mozzarella",
+        "Champiñones"
+      ],
+      "archived": false,
+      "position": 9,
+      "available": true,
+      "slug": "funghi",
+      "category": "Pizzas artesanales",
+      "sizeCm": 30,
+      "cheeseMode": "swap",
+      "dietClass": "option",
+      "dietVerified": false,
+      "canSwap": true,
+      "cheeseLabels": [
+        "Mozzarella"
+      ],
+      "standardAvailable": true,
+      "veganAvailable": true
+    },
+    {
+      "id": "00000000-0000-4000-8001-000000000010",
+      "name": "Pepperoni & Funghi",
+      "description": "Salsa de tomate, Mozzarella, Pepperoni, Champiñones.",
+      "price": 15900,
+      "image": "/media/catalogo-v21/pepperoni-funghi.webp",
+      "ingredients": [
+        "Salsa de tomate",
+        "Mozzarella",
+        "Pepperoni",
+        "Champiñones"
+      ],
+      "removable": [
+        "Salsa de tomate",
+        "Mozzarella",
+        "Pepperoni",
+        "Champiñones"
+      ],
+      "archived": false,
+      "position": 10,
+      "available": true,
+      "slug": "pepperoni-funghi",
+      "category": "Pizzas artesanales",
+      "sizeCm": 30,
+      "cheeseMode": "swap",
+      "dietClass": "plant",
+      "dietVerified": false,
+      "canSwap": true,
+      "cheeseLabels": [
+        "Mozzarella"
+      ],
+      "standardAvailable": true,
+      "veganAvailable": true
     }
   ],
   "zones": [],

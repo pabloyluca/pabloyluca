@@ -7,9 +7,9 @@ const site = new URL("https://www.pabloyluca.com");
 const title = "Pablo & Luca | Pizza Artesanal en Cancún";
 const description =
   "Pizza artesanal de masa de fermentación lenta, ingredientes frescos y horneada al momento. Ordena directo o encuéntranos en Rappi. Cancún · Huayacán.";
-const imageUrl = new URL("/branding/og-pabloyluca.jpg", site).href;
+const imageUrl = new URL("/branding/og-pabloyluca-v21.jpg", site).href;
 const imageAlt =
-  "Pablo & Luca Pizza Artesanal en Cancún · Huayacán. Vespa, paisaje italiano y pizza Margherita con los distintivos de Rappi y «Pedido directo −30%».";
+  "Pablo & Luca Pizza Artesanal en Cancún · Huayacán. Vespa, paisaje italiano y pizza Margherita con el distintivo de Rappi.";
 
 export const metadata: Metadata = {
   metadataBase: site,

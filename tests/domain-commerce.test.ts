@@ -57,12 +57,12 @@ after(async () => {
 });
 test("seed cerrado, precios de referencia y costos parciales", async () => {
   const m = await getMenu();
-  assert.equal(m.products.length, 7);
+  assert.equal(m.products.length, 10);
   assert.equal(m.settings.open, false);
   assert.equal(m.products[1].price, 14900);
   const r = (await adminData()).recipes.find((r) => r.productId === product)!;
-  assert.equal(r.partialCost, 2828);
-  assert.equal(r.cost, null);
+  assert.equal(r.partialCost, 4413);
+  assert.equal(r.cost, 4413);
   await assert.rejects(checkout(base, randomUUID()), /cerrada/);
   await manage("settings.save", { open: true, ovenCapacity: 2 });
 });
@@ -92,7 +92,7 @@ test("tres unidades, pago deduplicado, KDS, snapshots, entrega y correo desacopl
   assert.equal("email" in o, false);
   const ad = await adminData();
   assert.equal(ad.sales.length, 1);
-  assert.equal(ad.sales[0].cost, null);
+  assert.equal(ad.sales[0].cost, 2 * 4413 + 3534);
   assert.equal(ad.ingredients.find((x) => x.id === pepper)?.stock, 9900);
   const out = await claimNotifications();
   assert.equal(out.length, 3);
@@ -184,7 +184,7 @@ test("costos recalculados; una venta conserva gramajes y precio históricos; ago
   const ad = await adminData(),
     r = ad.recipes.find((r) => r.productId === product)!;
   await assert.rejects(
-    manage("recipe.save", { ...r, complete: true }),
+    manage("recipe.save", { ...r, items: r.items.filter(i => i.category === "toppings"), complete: true }),
     /masa, toppings y empaque/,
   );
   const caja = ad.ingredients.find((i) => i.name === "Cajas")!,
@@ -203,7 +203,7 @@ test("costos recalculados; una venta conserva gramajes y precio históricos; ago
     price: 1000,
   });
   const items = [
-    ...r.items,
+    ...r.items.filter(i => i.category === "toppings"),
     { ingredientId: caja.id, quantity: 1, unit: "pz", category: "empaque" },
     { ingredientId: salsa.id, quantity: 20, unit: "ml", category: "salsa" },
     { ingredientId: harina.id, quantity: 100, unit: "g", category: "masa" },
@@ -211,7 +211,7 @@ test("costos recalculados; una venta conserva gramajes y precio históricos; ago
   await manage("recipe.save", { ...r, items, complete: true });
   const o = await checkout(base, randomUUID());
   await applyPayment(pay(o));
-  const sale = (await adminData()).sales.find((x) => x.cost === 3548)!;
+  const sale = (await adminData()).sales.find((x) => x.cost === 3103)!;
   assert.ok(sale);
   const ingredient = (await adminData()).ingredients.find(
     (i) => i.id === pepper,
@@ -219,7 +219,7 @@ test("costos recalculados; una venta conserva gramajes y precio históricos; ago
   await manage("ingredient.save", { ...ingredient, purchasePrice: 79400 });
   assert.equal(
     (await adminData()).recipes.find((r) => r.productId === product)?.cost,
-    4426,
+    3981,
   );
   const p = ad.products.find((p) => p.id === product)!;
   await manage("product.save", { ...p, price: 16000 });
@@ -235,7 +235,7 @@ test("costos recalculados; una venta conserva gramajes y precio históricos; ago
   assert.equal((await adminData()).orders.length, beforeConflict);
   assert.equal(
     (await adminData()).sales.find((s) => s.id === sale.id)?.cost,
-    3548,
+    3103,
   );
   assert.equal(
     (await adminData()).sales.find((s) => s.id === sale.id)?.gross,

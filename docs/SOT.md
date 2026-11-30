@@ -16,7 +16,7 @@ El inventario de los PNG originales con dimensiones y huellas SHA-256 está en [
 
 El original aprobado, `667CC032-6922-4B3D-AB01-53C915E1EC31.png`, se conserva íntegro como [sot open graph.png](../sot%20open%20graph.png). El [JPG para compartir](../public/branding/og-pabloyluca.jpg) mide 1200 × 630 px y lleva un perfil sRGB incrustado. El encuadre conserva el ancho completo y ajusta el margen inferior. El favicon, el Apple Touch Icon y los iconos PWA proceden de `sot framless profile pic.png`.
 
-El 27 de noviembre de 2026 el propietario confirmó el −30 % por pedido directo y la disponibilidad de la sucursal Cancún · Huayacán en Rappi, y autorizó publicar la imagen.
+El arte aprobado el 27 de noviembre de 2026 documenta la campaña anterior de −30 %. La revisión V2.1 usa una copia social sin ese distintivo. El ahorro del catálogo se calcula con los precios vigentes por canal. [Costeo y revisión fotográfica V2.1](SOT-COSTEO-V21.md).
 
 Las seis fotos provisionales proceden de las áreas fotográficas de la referencia de tienda. Cada recorte mide 226 × 159 píxeles. El CMS permite sustituirlas por fotos de mayor resolución. El logotipo conserva el dibujo y las letras originales. Los archivos suministrados no incluyen la fuente Zaslia ni su licencia.
 

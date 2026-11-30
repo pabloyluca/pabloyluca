@@ -371,7 +371,7 @@ export function Storefront({
           </div>
           <p>
             <Pizza size={15} />
-            Pizzas artesanales de 30 cm <span>·</span> Precios en MXN
+            Pizzas artesanales · Diámetro objetivo de 30 cm <span>·</span> Precios en MXN
           </p>
         </div>
         {products.length ? (
@@ -399,7 +399,7 @@ export function Storefront({
           </div>
           <div>
             <Wheat />
-            <span>Masa de fermentación lenta</span>
+            <span>Masa artesanal</span>
           </div>
           <div>
             <Flame />
@@ -505,8 +505,7 @@ export function Storefront({
                 />
                 <h3>Pizza artesanal en Huayacán</h3>
                 <p>
-                  Preparamos pizzas de aproximadamente 30 cm con masa de
-                  fermentación lenta. Cada una entra al horno cuando la pides.
+                  Estiramos cada pizza a mano con un diámetro objetivo de 30 cm. Cada una entra al horno cuando la pides.
                 </p>
                 <p>
                   Elige tu pizza en el menú, revisa sus ingredientes y dinos

@@ -154,17 +154,21 @@ export const promotions = (d: DB) =>
   );
 export const ingredients = (d: DB) =>
   d.query<Ingredient>(
-    `select id,name,cheese_role as "cheeseRole",reference_price as "referencePrice",unit,stock::float8,minimum::float8,supplier,purchase_quantity::float8 as "purchaseQuantity",purchase_price as "purchasePrice",purchase_unit as "purchaseUnit",purchase_date::text as "purchaseDate",presentation,unit_cost::float8 as "unitCost" from ingredients order by name`,
+    `select id,name,mother_formula as "motherFormula",cheese_role as "cheeseRole",reference_price as "referencePrice",unit,stock::float8,minimum::float8,supplier,purchase_quantity::float8 as "purchaseQuantity",purchase_price as "purchasePrice",purchase_unit as "purchaseUnit",purchase_date::text as "purchaseDate",presentation,unit_cost::float8 as "unitCost" from ingredients order by name`,
   );
 export const purchases = (d: DB) =>
   d.query<Purchase>(
     `select id,ingredient_id as "ingredientId",quantity::float8,unit,price,date::text,supplier from ingredient_purchases order by date desc,id desc limit 300`,
   );
 export const recipes = (d: DB) =>
-  d.query<Recipe>(`select r.product_id as "productId",r.complete,r.cost_pending as "costPending",
+  d.query<Recipe>(`select r.product_id as "productId",r.complete,(r.cost_pending or coalesce(bool_or(i.mother_formula->>'costStatus'='provisional'),false)) as "costPending",
  coalesce(jsonb_agg(jsonb_build_object('ingredientId',i.id,'quantity',x.quantity,'unit',x.unit,'category',x.category) order by i.name) filter(where i.id is not null),'[]') as items,
- case when r.complete and count(i.id)>0 and count(x.base_quantity)=count(i.unit_cost) then round(round(sum(x.base_quantity*i.unit_cost),4))::integer end as cost,
- coalesce(round(round(sum(x.base_quantity*i.unit_cost),4)),0)::integer as "partialCost"
+ greatest(r.cost_updated_at,max(i.cost_updated_at)) as "costUpdatedAt",
+ coalesce(sum(x.base_quantity*i.unit_cost) filter(where x.category in ('masa','salsa')),0)::float8 as "motherCost",
+ coalesce(sum(x.base_quantity*i.unit_cost) filter(where x.category='empaque'),0)::float8 as "packagingCost",
+ coalesce(sum(x.base_quantity*i.unit_cost) filter(where x.category in ('toppings','otros')),0)::float8 as "toppingCost",
+ case when r.complete and count(i.id)>0 and count(x.base_quantity)=count(i.unit_cost) then round(sum(x.base_quantity*i.unit_cost))::integer end as cost,
+ coalesce(round(sum(x.base_quantity*i.unit_cost)),0)::integer as "partialCost"
  from recipes r left join recipe_items x on x.product_id=r.product_id left join ingredients i on x.ingredient_id=i.id group by r.product_id,r.complete,r.cost_pending`);
 export const dough = (d: DB) =>
   d.query<Dough>(`select id,prepared_at as "preparedAt",flour::float8,hydration::float8,yeast::float8,salt::float8,ball_weight::float8 as "ballWeight",balls,remaining,

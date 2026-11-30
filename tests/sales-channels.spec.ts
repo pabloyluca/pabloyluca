@@ -49,7 +49,7 @@ test("el CMS persiste y publica canales independientes de la cocina", async ({
       .locator("section.op-panel")
       .filter({ has: staff.getByRole("heading", { name: "Uber Eats" }) });
     await staff.getByLabel("Texto promocional").fill("Prueba de publicación");
-    await staff.getByLabel("Ahorro anunciado (%)").fill("22");
+    await expect(staff.getByLabel("Ahorro anunciado (%)")).toHaveText("15.87%");
     await didi.getByLabel("Mostrar tarjeta").uncheck();
     await uber
       .getByLabel("URL de la sucursal")
@@ -60,7 +60,7 @@ test("el CMS persiste y publica canales independientes de la cocina", async ({
     await expect(staff.getByText("Canales guardados.")).toBeVisible();
     await page.goto("/");
     await expect(page.getByText("Prueba de publicación")).toBeVisible();
-    await expect(page.locator("#direct-heading strong")).toHaveText("22%");
+    await expect(page.locator("#direct-heading strong")).toHaveText("15.87%");
     await expect(page.locator(".pl-partner")).toHaveCount(2);
     await expect(
       page.locator(".pl-partner").first().getByRole("link"),

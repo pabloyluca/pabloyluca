@@ -78,7 +78,7 @@ test("un pago sandbox crea tres unidades y conserva sus cronómetros y personali
       .getByRole("button", { name: "Personalizar Tonno", exact: true })
       .click();
     sheet = page.getByRole("dialog");
-    await sheet.getByLabel("Tomates cherry", { exact: true }).check();
+    await sheet.getByLabel("Arúgula", { exact: true }).check();
     await sheet
       .getByLabel("Instrucciones especiales")
       .fill("Cortar en ocho rebanadas");
@@ -88,7 +88,7 @@ test("un pago sandbox crea tres unidades y conserva sus cronómetros y personali
       .getByRole("button", { name: "Carrito (3)", exact: true })
       .click();
     await expect(
-      page.getByRole("dialog").getByText("Sin Tomates cherry"),
+      page.getByRole("dialog").getByText("Sin Arúgula"),
     ).toBeVisible();
     // Replay an older catalog snapshot in the client while the server keeps its current price.
     await page.route("**/api/menu", async (route) => {
@@ -99,7 +99,7 @@ test("un pago sandbox crea tres unidades y conserva sus cronómetros y personali
       await route.fulfill({ response, json: oldMenu });
     });
     await page.evaluate(() => window.dispatchEvent(new Event("pl:change")));
-    await expect(page.locator(".pl-total dd")).toContainText("$496");
+    await expect(page.locator(".pl-total dd")).toContainText("$546");
     await page.unroute("**/api/menu");
     await page.getByRole("button", { name: /Continuar a entrega/ }).click();
     await page.getByLabel("Nombre", { exact: true }).fill("Prueba Cocina");
@@ -113,7 +113,7 @@ test("un pago sandbox crea tres unidades y conserva sus cronómetros y personali
     await expect(page.getByRole("dialog").getByRole("alert")).toContainText(
       "El total cambió",
     );
-    await expect(page.locator(".pl-total dd")).toContainText("$497");
+    await expect(page.locator(".pl-total dd")).toContainText("$547");
     await page
       .getByRole("button", { name: "Continuar al pago de prueba" })
       .click();
@@ -129,7 +129,7 @@ test("un pago sandbox crea tres unidades y conserva sus cronómetros y personali
     await expect(order).toHaveCount(0);
     await page.getByRole("button", { name: "Aprobar pago de prueba" }).click();
     await expect(page).toHaveURL(/\/seguimiento\//);
-    await expect(order.getByText("Sin Tomates cherry")).toBeVisible();
+    await expect(order.getByText("Sin Arúgula")).toBeVisible();
     await expect(order.getByText("Cortar en ocho rebanadas")).toBeVisible();
     await expect
       .poll(async () =>
@@ -202,7 +202,7 @@ test("un pago sandbox crea tres unidades y conserva sus cronómetros y personali
     ).json()) as AdminData;
     expect(finalAdmin.sales.length).toBe(initial.sales.length + 1);
     expect(
-      finalAdmin.sales.find((s) => s.units === 3 && s.gross === 49700),
+      finalAdmin.sales.find((s) => s.units === 3 && s.gross === 54700),
     ).toBeTruthy();
     await page.goto("/");
     await expect(

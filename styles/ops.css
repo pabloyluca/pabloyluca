@@ -1061,6 +1061,15 @@
 .op-resources .op-panel > .op-secondary {
   margin-top: 10px;
 }
+.op-cost-matrix { min-width: 0; }
+.op-cost-matrix td:first-child small {
+  display: block;
+  margin-top: 2px;
+  color: var(--op-muted);
+}
+.op-cost-matrix td:not(:first-child) {
+  font-variant-numeric: tabular-nums;
+}
 .op-tablewrap {
   overflow-x: auto;
 }

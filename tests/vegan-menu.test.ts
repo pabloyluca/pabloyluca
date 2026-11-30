@@ -35,23 +35,23 @@ test("Bosco, cambio de queso y Tonno conservan precios, existencias e historial 
   const [mar, , , , salmone, tonno, bosco] = ad.products;
   const plant = ad.ingredients.find((i) => i.cheeseRole === "vegan")!;
   const mozzarella = ad.ingredients.find((i) => i.cheeseRole === "base")!;
-  const tuna = ad.ingredients.find((i) => i.referencePrice === 12900)!;
+  const tuna = ad.ingredients.find((i) => i.name.startsWith("Atún premium"))!;
   const recipeCost = async (id: string) =>
     (await adminData()).recipes.find((r) => r.productId === id)?.cost;
-  assert.equal(ad.products.length, 7);
+  assert.equal(ad.products.length, 10);
   assert.equal(bosco.dietVerified, true);
-  assert.equal(bosco.price, 18900);
-  assert.equal(await recipeCost(bosco.id), 6668);
-  assert.equal(await recipeCost(tonno.id), 7958);
-  assert.equal(tonno.price, 19900);
+  assert.equal(bosco.price, 17900);
+  assert.equal(await recipeCost(bosco.id), 5982);
+  assert.equal(await recipeCost(tonno.id), 6363);
+  assert.equal(tonno.price, 24900);
   assert.equal(plant.unitCost, 20);
-  assert.equal(130 * (plant.unitCost! - mozzarella.unitCost!), 650);
+  assert.equal(Math.round(113.4 * (plant.unitCost! - mozzarella.unitCost!)), 763);
   for (const channel of ad.channels.filter((c) =>
     ["uber", "didi", "rappi"].includes(c.id),
   )) {
     const price = channel.productPrices![bosco.id];
-    assert.equal(price, 21900);
-    assert.equal(price - (price * channel.commission!) / 100 - 6668, 8662);
+    assert.equal(price, 20900);
+    assert.equal(price - (price * channel.commission!) / 100 - 5982, 8648);
   }
   await manage("settings.save", { open: true });
   const plain = { productId: mar.id, note: "", removed: [], quantity: 1 };
@@ -68,7 +68,7 @@ test("Bosco, cambio de queso y Tonno conservan precios, existencias e historial 
     [plain, swap, { ...plain, productId: bosco.id }],
     "PIZZA10",
   );
-  assert.equal(order.total, 45180);
+  assert.equal(order.total, 42480);
   await applyPayment({
     eventId: randomUUID(),
     paymentId: order.id,
@@ -81,11 +81,11 @@ test("Bosco, cambio de queso y Tonno conservan precios, existencias e historial 
   const after = await adminData();
   assert.equal(
     after.ingredients.find((i) => i.id === mozzarella.id)?.stock,
-    mozzarella.stock - 130,
+    mozzarella.stock - 113.4,
   );
   assert.equal(
     after.ingredients.find((i) => i.id === plant.id)?.stock,
-    plant.stock - 260,
+    plant.stock - 226.8,
   );
   const units = (await kitchenData()).orders.find(
     (o) => o.id === order.id,
@@ -97,11 +97,11 @@ test("Bosco, cambio de queso y Tonno conservan precios, existencias e historial 
   ]);
   assert.equal(units.find((u) => u.cheese === "swap")?.cheeseSupplement, 1500);
   assert.equal(units.find((u) => u.cheese === "native")?.cheeseSupplement, 0);
-  await manage("ingredient.save", { ...tuna, purchasePrice: 12900 });
-  assert.equal(await recipeCost(tonno.id), 8858);
+  await manage("ingredient.save", { ...tuna, purchasePrice: 23000 });
+  assert.equal(await recipeCost(tonno.id), 6463);
   assert.equal(
     (await getMenu()).products.find((p) => p.id === tonno.id)?.price,
-    19900,
+    24900,
   );
   await manage("settings.save", { veganSurcharge: 2500 });
   await manage("ingredient.save", { ...plant, stock: 0 });
@@ -119,9 +119,9 @@ test("Bosco, cambio de queso y Tonno conservan precios, existencias e historial 
   assert.deepEqual(
     snapshots.map((s) => [s.unit_price, s.cheese_supplement]),
     [
-      [14900, 0],
-      [16400, 1500],
-      [18900, 0],
+      [13900, 0],
+      [15400, 1500],
+      [17900, 0],
     ],
   );
 });

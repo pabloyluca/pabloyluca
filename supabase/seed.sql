@@ -68,4 +68,5 @@ on conflict do nothing;
 insert into audit_logs(actor,action) values('migration','seed.v1');
 perform pl_install_vegan_v1();
 perform pl_install_catalog_photos_v2();
+perform pl_install_costing_v21();
 end $seed$;

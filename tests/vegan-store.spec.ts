@@ -43,7 +43,7 @@ test("fotografía del CMS y pedido mixto de queso desde móvil hasta cocina", as
     expect(res.ok(), await res.text()).toBe(true);
   };
   try {
-    // Exercise the authenticated storage endpoint and product association for all seven photos.
+    // Exercise the authenticated storage endpoint and product association for all catalog photos.
     for (const p of data.products.filter((p) => !p.archived)) {
       const bytes = await readFile(join("public", p.image));
       const uploaded = await owner.request.post("/api/upload", {
@@ -65,7 +65,7 @@ test("fotografía del CMS y pedido mixto de queso desde móvil hasta cocina", as
     await change("settings.save", { open: false, pickup: true });
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.goto("/");
-    await expect(page.locator(".pl-product")).toHaveCount(7);
+    await expect(page.locator(".pl-product")).toHaveCount(10);
     await expect(page.getByText("VEGANA", { exact: true })).toBeVisible();
     for (const [name, width, height] of [
       ["desktop", 1440, 1000],
@@ -73,14 +73,12 @@ test("fotografía del CMS y pedido mixto de queso desde móvil hasta cocina", as
     ] as const) {
       await page.setViewportSize({ width, height });
       await page.locator(".pl-product").last().scrollIntoViewIfNeeded();
-      await page.evaluate(async () => {
-        await Promise.all(
-          [
-            ...document.querySelectorAll<HTMLImageElement>(".pl-product img"),
-          ].map((i) => i.decode()),
-        );
-        window.scrollTo({ top: 0, behavior: "instant" });
-      });
+      const photos = page.locator(".pl-product img");
+      for (const img of await photos.all()) {
+        await img.scrollIntoViewIfNeeded();
+        await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true);
+      }
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
       expect(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth,
@@ -108,7 +106,7 @@ test("fotografía del CMS y pedido mixto de queso desde móvil hasta cocina", as
     const menu: Menu = await (await page.request.get("/api/menu")).json();
     const bosco = menu.products.find((p) => p.slug === "bosco-vegana")!;
     expect(bosco.price).toBe(19000);
-    await change("product.save", { ...bosco, price: 18900 });
+    await change("product.save", { ...bosco, price: 17900 });
     await admin
       .getByRole("link", { name: "Recetas y costos", exact: true })
       .click();
@@ -144,7 +142,7 @@ test("fotografía del CMS y pedido mixto de queso desde móvil hasta cocina", as
     await page.reload();
     await page.locator(".pl-float-cart").click();
     await expect(page.locator(".pl-cart-lines li")).toHaveCount(3);
-    await expect(page.locator(".pl-total dd")).toContainText("$502");
+    await expect(page.locator(".pl-total dd")).toContainText("$472");
     await page.screenshot({ path: test.info().outputPath("carrito.png") });
     await page.getByRole("button", { name: /Continuar a entrega/ }).click();
     await page.getByText(/Ver pizzas y personalizaciones/).click();

@@ -157,7 +157,11 @@ export interface KitchenData {
     "ovenMinutes" | "ovenCapacity" | "temperature" | "open"
   >;
 }
+export type MotherFormula =
+  | { kind: "masa"; version: string; balls: number; flourGrams: number; waterMl: number; waterC: number; yeastTsp: number; saltTbsp: number; hydration: number; ballGrams: number; targetCm: number; steps: string[] }
+  | { kind: "salsa"; tomatoId: string; tomatoGrams: number; basilId: string; oilId: string; basilGrams: number | null; oilMl: number | null; yieldGrams: number | null };
 export interface Ingredient {
+  motherFormula?: MotherFormula | null;
   cheeseRole?: "base" | "vegan" | null;
   referencePrice?: number | null;
   id: string;
@@ -180,6 +184,10 @@ export interface RecipeItem {
   category: "masa" | "salsa" | "toppings" | "empaque" | "otros";
 }
 export interface Recipe {
+  motherCost?: number;
+  packagingCost?: number;
+  toppingCost?: number;
+  costUpdatedAt?: string | null;
   costPending?: boolean;
   productId: string;
   complete: boolean;

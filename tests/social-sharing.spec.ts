@@ -5,7 +5,7 @@ test.use({ javaScriptEnabled: false, userAgent: "Twitterbot/1.0" });
 
 test("la portada entrega una tarjeta social única en el HTML inicial", async ({ page, request }) => {
   const origin = "https://www.pabloyluca.com";
-  const image = new URL("branding/og-pabloyluca.jpg", origin).href;
+  const image = new URL("branding/og-pabloyluca-v21.jpg", origin).href;
   const response = await page.goto("/");
   expect(response?.status()).toBe(200);
   const head = page.locator("head");
@@ -40,8 +40,9 @@ test("la portada entrega una tarjeta social única en el HTML inicial", async ({
     await expect(tag).toHaveAttribute("content", content);
   }
   await expect(head.locator('meta[property="og:image:alt"]')).toHaveAttribute("content", /Margherita/);
+  await expect(head.locator('meta[property="og:image:alt"]')).not.toHaveAttribute("content", /30%/);
   const jpeg = await request.get(new URL(image).pathname, { maxRedirects: 0 });
   expect(jpeg.status()).toBe(200);
   expect(jpeg.headers()["content-type"]).toContain("image/jpeg");
-  expect((await jpeg.body()).equals(await readFile("public/branding/og-pabloyluca.jpg"))).toBe(true);
+  expect((await jpeg.body()).equals(await readFile("public/branding/og-pabloyluca-v21.jpg"))).toBe(true);
 });

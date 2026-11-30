@@ -97,14 +97,15 @@ export async function tracking(token: string) {
 export async function getMenu() {
   const d = await db();
   const s = await settings(d);
+  const catalog = await products(d, true, s.limitDough);
   return {
     commercial: storefrontChannels(
-      await d.query<{ id: string; presentation: object }>(
-        "select id,presentation from sales_channels",
-      ),
+      await d.query<{ id: string; presentation: object; productPrices: Record<string,number> }>(
+        'select id,presentation,product_prices as "productPrices" from sales_channels',
+      ), catalog,
     ),
     settings: publicSettings(s),
-    products: await products(d, true, s.limitDough),
+    products: catalog,
     zones: (await zones(d)).filter((v) => v.enabled),
     promotions: (await promotions(d)).filter((v) => v.enabled),
   };
@@ -268,7 +269,7 @@ export async function checkout(
     for (const { x, p, c, supplement } of lines) {
       const adjusted = (
         await d.query<{ cost: number | null; partial: number }>(
-          `select case when $3::boolean and count(*)=count(i.unit_cost) then coalesce(round(round(sum(ri.base_quantity*i.unit_cost),4)),0)::int end cost, coalesce(round(round(sum(ri.base_quantity*i.unit_cost),4)),0)::int partial
+          `select case when $3::boolean and count(*)=count(i.unit_cost) then coalesce(round(sum(ri.base_quantity*i.unit_cost)),0)::int end cost, coalesce(round(sum(ri.base_quantity*i.unit_cost)),0)::int partial
       from pl_line_recipe($1,$2::text[],$4) ri join ingredients i on i.id=ri.ingredient_id`,
           [p.id, arr(x.removed), c?.cost != null, !!x.cheese],
         )
