@@ -88,7 +88,7 @@ export const strings = (value: string) => [
   ),
 ];
 
-export type Mutate = (action: string, payload: object) => Promise<boolean>;
+export type Mutate = (action: string, payload: object, onError?: (message: string) => void) => Promise<boolean>;
 export function useOps<T>(endpoint: string) {
   const [data, setData] = useState<T | null>(null);
   const [issue, setIssue] = useState("");
@@ -144,8 +144,11 @@ export function useOps<T>(endpoint: string) {
       window.removeEventListener("offline", updateOnline);
     };
   }, [reload]);
-  const mutate: Mutate = async (action, payload) => {
-    if (active.current || !navigator.onLine) return false;
+  const mutate: Mutate = async (action, payload, onError) => {
+    if (active.current || !navigator.onLine) {
+      onError?.(active.current ? "Hay una operación en curso." : "Sin conexión. Comprueba la red e inténtalo de nuevo.");
+      return false;
+    }
     active.current = true;
     setBusy(true);
     setIssue("");
@@ -166,7 +169,9 @@ export function useOps<T>(endpoint: string) {
       await reload();
       return true;
     } catch (error) {
-      setIssue(error instanceof Error ? error.message : "No se pudo conectar.");
+      const message = error instanceof Error ? error.message : "No se pudo conectar.";
+      if (onError) onError(message);
+      else setIssue(message);
       return false;
     } finally {
       active.current = false;

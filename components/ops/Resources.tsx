@@ -67,6 +67,7 @@ const titles: Record<string, string> = {
   used: "Utilizadas",
   reserved: "Reservadas",
   purchase: "Compra",
+  opening: "Existencia inicial",
   consumption: "Consumo",
   adjustment: "Ajuste",
   production: "Producción",
@@ -844,8 +845,12 @@ function StockForm({
     i = data.ingredients.find((x) => x.id === pick);
   const [error, setError] = useState(""),
     [base, setBase] = useState<Ingredient["unit"]>(ingredient?.unit ?? "g");
+  const [movementType, setMovementType] = useState("consumption");
+  const [requestId] = useState(() => crypto.randomUUID());
+  const valued = type === "purchase" || (type === "movement" && movementType === "opening");
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    setError("");
     const f = new FormData(e.currentTarget);
     let action: string, payload: object;
     if (type === "ingredient") {
@@ -862,9 +867,10 @@ function StockForm({
         purchaseDate: formText(f, "purchaseDate") || null,
         purchaseUnit: formText(f, "purchaseUnit"),
       };
-    } else if (type === "purchase") {
-      action = "purchase.create";
+    } else if (valued) {
+      action = type === "purchase" ? "purchase.create" : "opening.create";
       payload = {
+        requestId,
         ingredientId: pick,
         quantity: Number(f.get("quantity")),
         unit: formText(f, "unit"),
@@ -875,17 +881,14 @@ function StockForm({
     } else {
       action = "movement.create";
       payload = {
+        requestId,
         ingredientId: pick,
         type: formText(f, "type"),
         quantity: Number(f.get("quantity")),
         reason: formText(f, "reason"),
       };
     }
-    if (await mutate(action, payload)) onClose();
-    else
-      setError(
-        "No se pudo registrar la operación. Revisa los valores y la existencia disponible.",
-      );
+    if (await mutate(action, payload, setError)) onClose();
   }
   return (
     <form className="op-form" onSubmit={submit}>
@@ -978,22 +981,40 @@ function StockForm({
               ))}
             </select>
           </Field>
+          {type === "movement" && (
+              <Field label="Tipo de movimiento">
+                <select name="type" value={movementType} onChange={e => setMovementType(e.target.value)}>
+                  {[
+                    "consumption",
+                    "opening",
+                    "waste",
+                    "adjustment",
+                    "production",
+                    "reversal",
+                  ].map((t) => (
+                    <option key={t} value={t}>
+                      {titles[t]}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+          )}
           <Field
             label={
               type === "purchase"
                 ? "Cantidad comprada"
-                : "Cantidad (" + (i?.unit ?? "unidad base") + ")"
+                : valued ? "Cantidad inicial" : "Cantidad (" + (i?.unit ?? "unidad base") + ")"
             }
           >
             <input
               required
               name="quantity"
               type="number"
-              min={type === "purchase" ? 0.0001 : undefined}
+              min={valued ? 0.0001 : undefined}
               step="any"
             />
           </Field>
-          {type === "purchase" ? (
+          {valued ? (
             <>
               <Field label="Unidad de compra">
                 <select
@@ -1008,7 +1029,7 @@ function StockForm({
                   ))}
                 </select>
               </Field>
-              <Field label="Precio total de compra (MXN)">
+              <Field label={type === "purchase" ? "Precio total de compra (MXN)" : "Costo total de adquisición (MXN)"}>
                 <input
                   name="price"
                   type="number"
@@ -1020,7 +1041,7 @@ function StockForm({
               <Field label="Proveedor">
                 <input name="supplier" key={pick} defaultValue={i?.supplier} />
               </Field>
-              <Field label="Fecha de compra">
+              <Field label={type === "purchase" ? "Fecha de compra" : "Fecha de adquisición"}>
                 <input
                   type="date"
                   name="date"
@@ -1031,21 +1052,6 @@ function StockForm({
             </>
           ) : (
             <>
-              <Field label="Tipo de movimiento">
-                <select name="type">
-                  {[
-                    "consumption",
-                    "waste",
-                    "adjustment",
-                    "production",
-                    "reversal",
-                  ].map((t) => (
-                    <option key={t} value={t}>
-                      {titles[t]}
-                    </option>
-                  ))}
-                </select>
-              </Field>
               <Field label="Motivo del movimiento">
                 <textarea name="reason" required />
               </Field>
@@ -1113,11 +1119,10 @@ function DoughForm({
         fermentStart: stamp(formText(f, "fermentStart")),
         expiresAt: stamp(formText(f, "expiresAt")),
         status: formText(f, "status"),
-      })
+      }, setError)
     )
       onClose();
-    else
-      setError("No se pudo guardar el lote. Revisa las fechas y cantidades.");
+
   }
   return (
     <form className="op-form" onSubmit={submit}>

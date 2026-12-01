@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { saveChannelPresentation } from "./channel-editor";
 import { discountAmount } from "../price";
 import { z } from "zod";
@@ -548,41 +549,48 @@ async function inventory(d: DB, action: string, raw: unknown, s: Settings) {
       );
     return r;
   }
-  if (action === "purchase.create") {
-    const v = z
-      .object({
-        ingredientId: id,
-        quantity: pos,
-        unit,
-        price: money,
-        supplier: txt(180).optional(),
-        date: dates.optional(),
-      })
-      .parse(raw);
-    const i = (await ingredients(d)).find((x) => x.id === v.ingredientId);
+  if (action === "purchase.create" || action === "opening.create") {
+    const v = z.object({
+      ingredientId: id,
+      quantity: pos.refine(n => Number(n.toFixed(4)) === n, "Usa hasta cuatro decimales para la cantidad de adquisición."),
+      unit,
+      price: money,
+      supplier: txt(180).optional(),
+      date: z.iso.date().optional(),
+      requestId: id.optional(),
+    }).parse(raw);
+    const i = (await ingredients(d)).find(x => x.id === v.ingredientId);
     requireState(i, "Insumo desconocido.", 404);
-    const base = convert(v.quantity, v.unit, i.unit),
-      supplier = v.supplier ?? i.supplier;
-    const r = (
-      await d.query<{ id: string }>(
-        "insert into ingredient_purchases(ingredient_id,quantity,unit,base_quantity,price,supplier,date) values($1,$2,$3,$4,$5,$6,coalesce($7::date,current_date)) returning id",
-        [i.id, v.quantity, v.unit, base, v.price, supplier, v.date ?? null],
-      )
-    )[0];
+    const base = convert(v.quantity, v.unit, i.unit);
+    const supplier = v.supplier ?? i.supplier;
+    const purchase = action === "purchase.create";
+    const entryId = v.requestId ?? randomUUID();
+    const args = [entryId, i.id, v.quantity, v.unit, base, v.price, supplier, v.date ?? null];
+    if (purchase) {
+      await d.query(
+        `insert into ingredient_purchases(id,ingredient_id,quantity,unit,base_quantity,price,supplier,date)
+         values($1,$2,$3,$4,$5,$6,$7,coalesce($8::date,current_date))`, args,
+      );
+    }
+    if (purchase && v.price > 0) {
+      await d.query(
+        `insert into expenses(id,name,category,amount,date)
+         values($1,$2,'inventory',$3,coalesce($4::date,current_date))`,
+        [entryId, "Compra de " + i.name, v.price, v.date ?? null],
+      );
+    }
     await d.query(
-      "update ingredients set stock=stock+$2,purchase_quantity=$3,purchase_price=$4,purchase_unit=$5,unit_cost=$4::integer::numeric/$2::numeric,supplier=$6,purchase_date=coalesce($7::date,current_date) where id=$1",
+      "update ingredients set stock=stock+$2::numeric,purchase_quantity=$3,purchase_price=$4,purchase_unit=$5,unit_cost=$4::integer::numeric/$2::numeric,supplier=$6,purchase_date=coalesce($7::date,current_date) where id=$1",
       [i.id, base, v.quantity, v.price, v.unit, supplier, v.date ?? null],
     );
     await d.query(
-      "insert into inventory_movements(ingredient_id,quantity,type,reason) values($1,$2,'purchase',$3)",
-      [i.id, base, "Compra " + r.id],
+      `insert into inventory_movements(id,ingredient_id,quantity,type,reason,entry_details)
+       values($1,$2,$3,$4,$5,$6::text::jsonb)`,
+      [entryId, i.id, base, purchase ? "purchase" : "opening",
+        purchase ? "Compra " + entryId : "Existencia inicial",
+        JSON.stringify({ ...(raw as object), action })],
     );
-    if (v.price)
-      await d.query(
-        "insert into expenses(name,category,amount,date) values($1,'inventory',$2,coalesce($3::date,current_date))",
-        ["Compra de " + i.name, v.price, v.date ?? null],
-      );
-    return r;
+    return { id: entryId };
   }
   const v = z
     .object({
@@ -592,7 +600,7 @@ async function inventory(d: DB, action: string, raw: unknown, s: Settings) {
         .finite()
         .min(-10000000)
         .max(10000000)
-        .refine((n) => n !== 0),
+        .refine((n) => n !== 0 && Number(n.toFixed(4)) === n, "Usa una cantidad distinta de cero con hasta cuatro decimales."),
       type: z.enum([
         "purchase",
         "consumption",
@@ -601,16 +609,18 @@ async function inventory(d: DB, action: string, raw: unknown, s: Settings) {
         "production",
         "reversal",
       ]),
+      requestId: id.optional(),
       reason: clean(250),
     })
     .parse(raw);
   const i = (await ingredients(d)).find((x) => x.id === v.ingredientId);
   requireState(i, "Insumo desconocido.", 404);
+  requireState(v.type !== "purchase", "Para una compra, usa Registrar compra e indica el costo de adquisición.", 422);
   const delta = ["consumption", "waste"].includes(v.type)
     ? -Math.abs(v.quantity)
     : v.quantity;
   requireState(
-    i.stock + delta >= (await held(d, i.id)),
+    delta > 0 || i.stock + delta >= (await held(d, i.id)),
     "Existencias insuficientes o reservadas.",
   );
   await d.query("update ingredients set stock=stock+$2 where id=$1", [
@@ -619,8 +629,8 @@ async function inventory(d: DB, action: string, raw: unknown, s: Settings) {
   ]);
   const r = (
     await d.query<{ id: string }>(
-      "insert into inventory_movements(ingredient_id,quantity,type,reason) values($1,$2,$3,$4) returning id",
-      [i.id, delta, v.type, v.reason],
+      "insert into inventory_movements(id,ingredient_id,quantity,type,reason,entry_details) values($1,$2,$3,$4,$5,$6::text::jsonb) returning id",
+      [v.requestId ?? randomUUID(), i.id, delta, v.type, v.reason, JSON.stringify({ ...(raw as object), action })],
     )
   )[0];
   if (i.stock + delta <= i.minimum)
@@ -792,6 +802,10 @@ async function financial(d: DB, action: string, raw: unknown) {
     )
   )[0];
 }
+const inventoryActions = new Set([
+  "ingredient.save", "movement.create", "opening.create", "purchase.create", "dough.save", "dough.status",
+]);
+
 export async function mutate(
   action: string,
   payload: unknown,
@@ -811,11 +825,24 @@ export async function mutate(
   return (await db()).tx(async (d) => {
     if (isCatalogCMS()) {
       requireState(["ADMIN","OWNER"].includes(role), "Permisos insuficientes.", 403);
-      const editable = action.startsWith("product.") || ["settings.save","channel.presentation","channel.save","zone.save","promotion.save","recipe.save","sauce.save","ingredient.save"].includes(action);
+      const editable = inventoryActions.has(action) || action.startsWith("product.") || ["settings.save","channel.presentation","channel.save","zone.save","promotion.save","recipe.save","sauce.save"].includes(action);
       requireState(editable,"Esta operación requiere habilitar la cocina.",409);
       await d.query("select set_config('pl.staff_id', $1, true)",[id.parse(actor)]);
     }
     await lock(d);
+    if (["purchase.create", "opening.create", "movement.create"].includes(action)) {
+      const { requestId } = z.object({ requestId: id.optional() }).parse(payload);
+      if (requestId) {
+        const previous = await d.query<{ matches: boolean }>(
+          "select entry_details=$2::text::jsonb as matches from inventory_movements where id=$1",
+          [requestId, JSON.stringify({ ...(payload as object), action })],
+        );
+        if (previous.length) {
+          requireState(previous[0].matches, "Este registro ya se guardó con otros valores.");
+          return { ok: true, id: requestId };
+        }
+      }
+    }
     if (!isCatalogCMS()) await expire(d);
     const s = await settings(d);
     let result: { id?: unknown } | undefined;
@@ -851,6 +878,7 @@ export async function mutate(
         "movement.create",
         "sauce.save",
         "purchase.create",
+        "opening.create",
         "recipe.save",
       ].includes(action)
     )
@@ -875,5 +903,26 @@ export async function mutate(
         : []),
     );
     return { ok: true, ...result };
+  }).catch((error: unknown) => {
+    if (inventoryActions.has(action)) {
+      if (error instanceof z.ZodError) {
+        const issue = error.issues[0];
+        const fields: Record<string,string> = {
+          quantity: "Cantidad", price: "Costo de adquisición", date: "Fecha", ingredientId: "Insumo",
+          unit: "Unidad", supplier: "Proveedor", name: "Nombre", reason: "Motivo", type: "Tipo de movimiento",
+          minimum: "Existencia mínima", purchaseQuantity: "Cantidad de presentación", purchasePrice: "Precio de compra",
+          purchaseDate: "Fecha de referencia", purchaseUnit: "Unidad de compra", flour: "Harina", balls: "Bolas",
+          preparedAt: "Fecha de preparación", fermentStart: "Inicio de fermentación", expiresAt: "Caducidad",
+        };
+        const field = String(issue.path[0] ?? "");
+        throw new DomainError(issue.code === "custom" ? issue.message :
+          `Revisa el campo «${fields[field] ?? field}».`, 422);
+      }
+      const code = (error as { code?: string })?.code;
+      if (code === "42501") throw new DomainError("La base de datos denegó el permiso para registrar este cambio de inventario.", 403);
+      if (code === "22003") throw new DomainError("La cantidad o el costo excede el límite de inventario.", 422);
+      if (code === "22008") throw new DomainError("La fecha de inventario no es válida.", 422);
+    }
+    throw error;
   });
 }
