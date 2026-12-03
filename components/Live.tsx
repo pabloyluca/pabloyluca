@@ -9,6 +9,7 @@ export function Live({
     let active = true,
       close = () => {},
       retry: ReturnType<typeof setTimeout> | undefined;
+    let signalVersion: string | undefined;
     const notify = () => window.dispatchEvent(new Event("pl:change"));
     const status = (connected: boolean) =>
       window.dispatchEvent(
@@ -25,6 +26,13 @@ export function Live({
         if (!response.ok) throw Error();
         const cfg = await response.json();
         if (!active || cfg.mode === "visual" || cfg.mode === "static") return;
+        if (cfg.mode === "poll") {
+          status(true);
+          if (cfg.version !== signalVersion) notify();
+          signalVersion = cfg.version;
+          retry = setTimeout(connect, document.hidden ? 30000 : 5000);
+          return;
+        }
         if (cfg.mode === "local") {
           const es = new EventSource("/api/events?topic=" + audience);
           es.addEventListener("ready", () => {

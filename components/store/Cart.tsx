@@ -17,6 +17,7 @@ import type {
   CheckoutResult,
   Menu,
   Mode,
+  Tracking,
 } from "@/lib/contracts";
 import { Dialog } from "./Dialog";
 import { linePrice, cartQuote, money, requestJson } from "./utils";
@@ -77,6 +78,7 @@ export function Cart({
   const delivery = menu.settings.delivery && menu.zones.some((z) => z.enabled);
   const blocked =
     !menu.settings.open ||
+    menu.settings.directEnabled === false ||
     !cart.length ||
     invalid ||
     !online ||
@@ -102,13 +104,19 @@ export function Cart({
       items: cart,
       name: value("name"),
       phone: value("phone"),
-      email: value("email"),
+      email: value("email") || undefined,
       mode,
       notes: value("notes"),
       promoCode: promo || undefined,
       ...(mode === "delivery"
         ? {
-            address: value("address"),
+            address: [
+              value("address"),
+              "Ext. " + value("exterior"),
+              value("interior") && "Int. " + value("interior"),
+            ]
+              .filter(Boolean)
+              .join(", "),
             postcode: postcode.trim(),
             zoneId: zone?.id,
             references: value("references"),
@@ -123,6 +131,39 @@ export function Cart({
       const fingerprint = Array.from(new Uint8Array(hashArray))
         .map((v) => v.toString(16).padStart(2, "0"))
         .join("");
+      // Recupera un cobro previo de este mismo carrito si el cliente cerró la confirmación.
+      let prior: { token: string; cart: string } | null = null;
+      try {
+        prior = JSON.parse(
+          sessionStorage.getItem("pl:submitted-cart") || "null",
+        );
+      } catch {
+        /* El almacenamiento es opcional. */
+      }
+      if (
+        prior?.cart === JSON.stringify(cart) &&
+        /^[\w-]{43}$/.test(prior.token)
+      ) {
+        const check = await fetch("/api/track/" + prior.token, {
+          cache: "no-store",
+        });
+        if (!check.ok && check.status !== 404)
+          throw new Error(
+            "Comprueba tu pedido anterior antes de volver a pagar.",
+          );
+        const status: Tracking | null = check.ok ? await check.json() : null;
+        if (
+          status &&
+          (status.paid > 0 ||
+            (status.attempt &&
+              ["processing", "pending", "disputed"].includes(
+                status.paymentStatus,
+              )))
+        ) {
+          window.location.assign((status.flow === "pro" && !status.paymentId && status.status === "pending" ? "/pago/" : "/seguimiento/") + prior.token);
+          return;
+        }
+      }
       let key = crypto.randomUUID() as string;
       try {
         const previous = JSON.parse(
@@ -153,9 +194,7 @@ export function Cart({
         },
       );
       if (!result.paymentUrl)
-        throw new Error(
-          "El proveedor aún no generó el enlace de pago. Vuelve a intentar.",
-        );
+        throw new Error("Aún no pudimos abrir el pago. Vuelve a intentar.");
       try {
         sessionStorage.setItem(
           "pl:submitted-cart",
@@ -232,6 +271,7 @@ export function Cart({
           </div>
         ) : (
           <>
+            {!!menu.settings.minimumWeb && <p>Pedido mínimo después de descuentos · {money(menu.settings.minimumWeb)} MXN, antes del envío.</p>}
             {step === "cart" ? (
               <>
                 <ul className="pl-cart-lines">
@@ -406,16 +446,19 @@ export function Cart({
                     />
                   </label>
                   <label className="pl-field">
-                    Correo electrónico
+                    Correo para recibir el comprobante (opcional)
                     <input
                       name="email"
-                      required
                       type="email"
                       autoComplete="email"
                       maxLength={180}
                     />
                   </label>
                 </div>
+                {mode === "pickup" && menu.settings.pickupLocation && <p>Recolección en {menu.settings.pickupLocation}</p>}
+                {Boolean(mode === "pickup" ? menu.settings.pickupMinutes : menu.settings.deliveryMinutes) && (
+                  <p>{mode === "pickup" ? "Recolección" : "Entrega"} estimada en {mode === "pickup" ? menu.settings.pickupMinutes : menu.settings.deliveryMinutes} min.</p>
+                )}
                 {mode === "delivery" && (
                   <>
                     <label className="pl-field">
@@ -467,8 +510,16 @@ export function Cart({
                         name="address"
                         autoComplete="street-address"
                         maxLength={250}
-                        placeholder="Calle, número y colonia"
+                        placeholder="Calle y colonia"
                       />
+                    </label>
+                    <label className="pl-field">
+                      Número exterior
+                      <input name="exterior" required maxLength={20} />
+                    </label>
+                    <label className="pl-field">
+                      Número interior <span>Opcional</span>
+                      <input name="interior" maxLength={20} />
                     </label>
                     <label className="pl-field">
                       Referencias de entrega <span>Opcional</span>
@@ -482,15 +533,14 @@ export function Cart({
                 </label>
                 {totals}
                 {sandbox && (
-                  <p className="pl-note">
-                    Pedido de prueba en sandbox. El pago se simulará sin cargo.
-                  </p>
+                  <p className="pl-note">Pedido de prueba en sandbox.</p>
                 )}
                 <button
                   className="pl-primary pl-wide"
                   disabled={
                     blocked ||
                     busy ||
+                    quote.subtotal - quote.discount < (menu.settings.minimumWeb ?? 0) ||
                     !validMode ||
                     (mode === "delivery" && !zone)
                   }
@@ -508,7 +558,7 @@ export function Cart({
               <p className="pl-danger" role="status">
                 {!online
                   ? "Sin conexión. Recupera la red para continuar."
-                  : !menu.settings.open
+                  : menu.settings.directEnabled === false ? "El canal de pedidos directos está cerrado." : !menu.settings.open
                     ? "La cocina está cerrada. Conservaremos tu carrito."
                     : invalid
                       ? "Revisa los productos que cambiaron antes de continuar."

@@ -1,4 +1,4 @@
-import { isSandbox } from "@/lib/mode";
+import { isCatalogCMS, isSandbox } from "@/lib/mode";
 import type { Metadata } from "next";
 import { requirePageRole } from "@/lib/auth";
 import { Admin } from "@/components/ops/Admin";
@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function AdminPage() {
-  await requirePageRole(["OWNER", "ADMIN"]);
+  const user = await requirePageRole(["OWNER", "ADMIN"]);
   const sandbox = isSandbox();
-  return <Admin sandbox={sandbox} hasTestKitchen={!sandbox && Boolean(process.env.KDS_SANDBOX_URL)} />;
+  return <Admin canEditIncome={user.role === "ADMIN"} showGateway={!isCatalogCMS()} sandbox={sandbox} hasTestKitchen={!sandbox && Boolean(process.env.KDS_SANDBOX_URL)} />;
 }

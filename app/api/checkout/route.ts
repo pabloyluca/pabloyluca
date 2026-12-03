@@ -10,7 +10,10 @@ export const POST = api(async (req) => {
   const order = await createOrder(input, key, "store");
   afterWrite();
   return json(
-    { ...order, paymentUrl: await createPaymentPreference(order.id) },
+    {
+      ...order,
+      paymentUrl: await createPaymentPreference(order.id),
+    },
     201,
   );
 });

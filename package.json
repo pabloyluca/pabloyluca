@@ -8,6 +8,9 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
+    "test:mp:browser": "playwright test --config tests/mp-browser/playwright.config.ts",
+    "test:mp:pro": "PL_QA_CHECKOUT_PRO=1 playwright test --config tests/mp-browser/playwright.config.ts",
+    "test:mp": "node --conditions=react-server --import tsx --test tests/mp-provider.contract.ts",
     "test:e2e": "playwright test",
     "sandbox:setup": "node scripts/setup-sandbox.mjs"
   },

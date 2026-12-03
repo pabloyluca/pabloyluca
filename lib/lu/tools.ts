@@ -8,7 +8,7 @@ import { db } from "../db";
 import { HttpError } from "../http";
 import {
   checkPaymentSetup,
-  createPaymentPreference,
+
 } from "../integrations/mercadopago";
 export { getMenu, tracking as getOrderStatus };
 export async function getKitchenStatus() {
@@ -74,8 +74,7 @@ export async function createOrder(
   checkPaymentSetup();
   return checkout(input, idempotencyKey, channel);
 }
-// The preference service resolves the immutable order total from its internal ID.
-export { createPaymentPreference };
+export { createPaymentPreference } from "../integrations/mercadopago";
 export async function requestHumanSupport(contact: string, reason: string) {
   const v = z
     .object({

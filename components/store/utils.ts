@@ -23,7 +23,7 @@ export const statusNames: Record<OrderStatus, string> = {
 };
 
 export const CART_KEY = "pablo-luca.cart.v1";
-export function linePrice(menu: Menu, line: CartLine) {
+export function linePrice(menu: Pick<Menu, "products" | "settings">, line: CartLine) {
   const base = menu.products.find((p) => p.id === line.productId)?.price ?? 0;
   return (
     base + (line.cheese === "vegan" ? (menu.settings.veganSurcharge ?? 0) : 0)

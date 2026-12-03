@@ -10,6 +10,7 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleDollarSign,
+  CreditCardReader,
   ClipboardList,
   CookingPot,
   ExternalLink,
@@ -27,7 +28,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Live } from "@/components/Live";
-import type { AdminData } from "@/lib/contracts";
+import { posMethods, type AdminData } from "@/lib/contracts";
+import { platformNames } from "@/lib/sales-channels";
 import {
   activeStatuses,
   addDays,
@@ -38,6 +40,7 @@ import {
   recipeEstimate,
   knownSum,
   localStamp,
+  type Mutate,
   money,
   orderNo,
   Panel,
@@ -47,6 +50,8 @@ import {
   useOps,
   type Range,
 } from "./shared";
+import { Pos } from "./Pos";
+import { MercadoPago } from "./MercadoPago";
 import { Catalog, StoreConfig } from "./Catalog";
 import { Recipes, Inventory, Finance } from "./Resources";
 
@@ -58,6 +63,7 @@ const sections = [
     subtitle: "Ventas, costos, inventario y rentabilidad de tu pizzería.",
     icon: House,
   },
+  { id: "pos", name: "POS · Venta directa", title: "POS · Venta directa", subtitle: "", icon: CreditCardReader },
   {
     id: "orders",
     name: "Pedidos",
@@ -132,7 +138,7 @@ function TestKitchenLink({ className }: { className?: string }) {
   );
 }
 
-export function Admin({ sandbox, hasTestKitchen }: { sandbox: boolean; hasTestKitchen: boolean }) {
+export function Admin({ sandbox, hasTestKitchen, showGateway, canEditIncome }: { canEditIncome: boolean; sandbox: boolean; hasTestKitchen: boolean; showGateway: boolean }) {
   const { data, busy, issue, mutate, reload, online } =
     useOps<AdminData>("/api/admin");
   const [section, setSection] = useState("overview"),
@@ -296,7 +302,8 @@ export function Admin({ sandbox, hasTestKitchen }: { sandbox: boolean; hasTestKi
                   <Overview data={data} range={range} go={go} />
                 </>
               )}
-              {section === "orders" && <Orders data={data} hasTestKitchen={hasTestKitchen} />}
+              {section === "pos" && <Pos canEditIncome={canEditIncome} data={data} reload={reload} />}
+              {section === "orders" && <Orders canEditIncome={canEditIncome} mutate={mutate} data={data} hasTestKitchen={hasTestKitchen} />}
               {section === "cms" && (
                 <Catalog data={data} mutate={mutate} busy={busy} />
               )}
@@ -313,6 +320,7 @@ export function Admin({ sandbox, hasTestKitchen }: { sandbox: boolean; hasTestKi
                   reports={section === "reports"}
                 />
               )}
+              {showGateway && (section === "finance" || section === "settings") && <MercadoPago settings={section==="settings"}/>}
               {section === "settings" && (
                 <StoreConfig
                   key="all"
@@ -388,12 +396,8 @@ function Overview({
     .filter((b) => b.start <= range.to)
     .map((b) => ({
       ...b,
-      total: sum(
-        sales.filter(
-          (s) => dayKey(s.date) >= b.start && dayKey(s.date) <= b.end,
-        ),
-        "gross",
-      ),
+      total: sales.filter(s => dayKey(s.date) >= b.start && dayKey(s.date) <= b.end)
+        .reduce((total, s) => total + s.gross - s.discount - s.refund, 0),
     }));
   const peak = Math.max(1, ...buckets.map((b) => b.total));
   const ranked = new Map<string, number>();
@@ -401,13 +405,10 @@ function Overview({
     for (const p of sale.productSales)
       ranked.set(p.name, (ranked.get(p.name) ?? 0) + p.quantity);
   const channels = data.channels
-    .map((c) => ({
-      ...c,
-      amount: sum(
-        sales.filter((s) => s.channel === c.id),
-        "gross",
-      ),
-    }))
+    .map((c) => {
+      const rows = sales.filter((s) => s.channel === c.id);
+      return { ...c, amount: sum(rows, "gross") - sum(rows, "discount") - sum(rows, "refund") };
+    })
     .filter((c) => c.amount > 0);
   const readyDough = data.dough
     .filter((d) => d.status === "ready" && new Date(d.expiresAt) > new Date())
@@ -427,7 +428,7 @@ function Overview({
   return (
     <>
       <div className="op-metrics">
-        <Metric label="Ventas" value={money(gross)} icon={ShoppingBag} />
+        <Metric label="Ventas netas" value={money(net)} icon={ShoppingBag} />
         <Metric
           label="Pizzas vendidas"
           value={sum(sales, "units")}
@@ -454,8 +455,8 @@ function Overview({
       </div>
       <div className="op-overview-grid">
         <Panel
-          title="Ventas"
-          action={<strong>{money(gross)}</strong>}
+          title="Ventas netas"
+          action={<strong>{money(net)}</strong>}
           className="op-sales"
         >
           <div className="op-bars" aria-label="Ventas por periodo">
@@ -617,13 +618,13 @@ function Overview({
     </>
   );
 }
-function Orders({ data, hasTestKitchen }: { data: AdminData; hasTestKitchen: boolean }) {
+function Orders({ data, hasTestKitchen, canEditIncome, mutate }: { canEditIncome: boolean; mutate: Mutate; data: AdminData; hasTestKitchen: boolean }) {
   const [filter, setFilter] = useState(""),
     [search, setSearch] = useState("");
   const orders = data.orders.filter(
     (o) =>
       (!filter || o.status === filter) &&
-      [o.name, o.phone, orderNo(o.number)].some((x) =>
+      [o.name, o.phone, o.uber?.code || "", o.externalPos?.folio || "", orderNo(o.number)].some((x) =>
         x.toLowerCase().includes(search.toLowerCase()),
       ),
   );
@@ -641,7 +642,7 @@ function Orders({ data, hasTestKitchen }: { data: AdminData; hasTestKitchen: boo
     >
       <div className="op-tools">
         <input
-          placeholder="Buscar por número o cliente"
+          placeholder="Buscar por número, folio o cliente"
           aria-label="Buscar pedidos"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
@@ -659,21 +660,36 @@ function Orders({ data, hasTestKitchen }: { data: AdminData; hasTestKitchen: boo
           ))}
         </select>
       </div>
+      {data.uberReviews?.filter(r=>!search || r.code?.toLowerCase().includes(search.toLowerCase())).map(r=>(
+        <div className="op-row" key={r.id}><strong>UBER EATS · {r.code} · SANDBOX</strong><span>En revisión · {r.issue}</span></div>
+      ))}
       {orders.length ? (
         orders.map((o) => (
           <details className="op-order" key={o.id}>
             <summary>
               <strong>{orderNo(o.number)}</strong>
-              <span>{o.name}</span>
+              <span>{o.externalPos ? `${platformNames[o.externalPos.platform]} · ${o.externalPos.folio}`
+                : o.uber ? "UBER EATS · " + o.uber.code + " · SANDBOX" : o.name}</span>
               <small>{titles[o.status]}</small>
               <b>{money(o.total)}</b>
             </summary>
             <div>
               <p>
-                {localStamp(o.createdAt)} ·{" "}
+                {o.channel === "store" && "PEDIDO DIRECTO / WEB · "}{localStamp(o.createdAt)} ·{" "}
                 {o.mode === "pickup" ? "Recolección" : "Entrega a domicilio"} ·{" "}
                 {o.phone} · {o.email}
               </p>
+              {o.posReceipt && <p>
+                VENTA DIRECTA · {posMethods[o.posReceipt.method]} · Lista {money(o.posReceipt.subtotal)} ·
+                Descuento {money(o.posReceipt.discount)} · Ajuste adicional {money(o.posReceipt.surcharge)} ·
+                Cobrado {money(o.total)} · Responsable {o.posReceipt.operator}
+              </p>}
+              {o.posReceipt && o.paymentStatus === "manual" && canEditIncome && <IncomeEditor order={o} mutate={mutate} />}
+              {o.externalPos && <p>
+                Plataforma externa · Pendiente de liquidación · Bruto {money(o.total)} · Comisión {o.externalCommission == null ? "pendiente" : money(o.externalCommission)} · Neto {o.externalCommission == null ? "pendiente" : money(o.total - o.externalCommission)}
+              </p>}
+              {o.externalPos && canEditIncome && <CommissionEditor key={o.externalCommission ?? "pending"} order={o} mutate={mutate} />}
+              {o.incomeHistory?.map((h,i) => <p key={i}>{localStamp(h.date)} · {h.actor} · {money(h.previous)} → {money(h.amount)} · {h.reason}</p>)}
               {o.address && (
                 <p>
                   {o.address} {o.references}
@@ -699,4 +715,51 @@ function Orders({ data, hasTestKitchen }: { data: AdminData; hasTestKitchen: boo
       )}
     </Panel>
   );
+}
+
+function IncomeEditor({ order, mutate }: { order: AdminData["orders"][number]; mutate: Mutate }) {
+  const [previous, setPrevious] = useState<number | null>(null);
+  const [value, setValue] = useState("");
+  const [reason, setReason] = useState("");
+  const [issue, setIssue] = useState("");
+  const [saving, setSaving] = useState(false);
+  if (previous === null) return <button type="button" className="op-secondary" onClick={() => {
+    setPrevious(order.total); setValue((order.total / 100).toFixed(2)); setReason(""); setIssue("");
+  }}>Editar ingreso</button>;
+  return <form className="op-form" onSubmit={async e => {
+    e.preventDefault();
+    const amount = Math.round(Number(value) * 100);
+    setSaving(true);
+    if (await mutate("pos.income", {id: order.id, previous, amount, reason: reason.trim()}, setIssue)) setPrevious(null);
+    setSaving(false);
+  }}>
+    <label>Ingreso recibido (MXN)<input type="number" min="0" max="1000000" step="0.01" required
+      value={value} onChange={e => setValue(e.target.value)} /></label>
+    <label>Motivo<input required maxLength={300} value={reason} onChange={e => setReason(e.target.value)} /></label>
+    {issue && <p role="alert">{issue}</p>}
+    <button type="submit" className="op-primary" disabled={saving || !reason.trim() || Math.round(Number(value)*100) === previous}>Guardar ingreso</button>
+    <button type="button" className="op-secondary" disabled={saving} onClick={() => setPrevious(null)}>Cancelar</button>
+  </form>;
+}
+
+function CommissionEditor({ order, mutate }: { order: AdminData["orders"][number]; mutate: Mutate }) {
+  const previous = order.externalCommission ?? null;
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(previous === null ? "" : (previous / 100).toFixed(2));
+  const [issue, setIssue] = useState("");
+  const [saving, setSaving] = useState(false);
+  if (!editing) return <button type="button" className="op-secondary" onClick={() => setEditing(true)}>Editar comisión</button>;
+  return <form className="op-form" onSubmit={async e => {
+    e.preventDefault();
+    setSaving(true);
+    const commission = Math.round(Number(value) * 100);
+    if (await mutate("pos.externalCommission", {id: order.id, previous, commission}, setIssue)) setEditing(false);
+    setSaving(false);
+  }}>
+    <label>Comisión de plataforma (MXN)<input type="number" min="0" max={order.total / 100} step="0.01" required
+      value={value} onChange={e => setValue(e.target.value)} /></label>
+    {issue && <p role="alert">{issue}</p>}
+    <button type="submit" className="op-primary" disabled={saving || !value || Math.round(Number(value) * 100) === previous}>Guardar comisión</button>
+    <button type="button" className="op-secondary" disabled={saving} onClick={() => setEditing(false)}>Cancelar</button>
+  </form>;
 }

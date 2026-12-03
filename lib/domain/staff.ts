@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
+import { queueLabels } from "./label-jobs";
 import { saveChannelPresentation } from "./channel-editor";
 import { discountAmount } from "../price";
 import { z } from "zod";
-import { isCatalogCMS } from "../mode";
+import { catalogPosEnabled, isCatalogCMS } from "../mode";
 import { db, type DB } from "../db";
 import type { AdminData, KitchenData, Role, Settings } from "../contracts";
 import {
@@ -37,7 +38,7 @@ import {
   txt,
   zones,
 } from "./common";
-import { expire, orderNotify } from "./commerce";
+import { createPosSale, expire, orderNotify } from "./commerce";
 
 // Scope PostgreSQL row policies to the staff identity already verified by Supabase Auth.
 async function asStaff<T>(actor: string | undefined, read: (d: DB) => Promise<T>) {
@@ -61,10 +62,13 @@ export async function adminData(actor?: string): Promise<AdminData> {
 }
 
 async function readAdmin(d: DB): Promise<AdminData> {
+  const config = await settings(d);
   return {
+    uberReviews: ["sandbox","online-sandbox"].includes(process.env.COMMERCE_MODE || "")
+      ? await d.query<{id:string;code:string|null;issue:string}>("select external_id as id,display_id as code,issue from uber_sandbox_orders where state='review' order by created_at desc limit 50") : [],
     purchases: await purchases(d),
-    settings: await settings(d),
-    products: await products(d),
+    settings: config,
+    products: await products(d, false, config.limitDough),
     zones: await zones(d),
     promotions: await promotions(d),
     orders: await orders(d, true),
@@ -100,6 +104,11 @@ const settingSchema = z
     temperature: integer(30, 600),
     maxActiveUnits: integer(1, 1000),
     limitDough: z.boolean(),
+    directEnabled: z.boolean(),
+    minimumWeb: money,
+    pickupLocation: txt(200),
+    pickupMinutes: integer(0, 1440),
+    deliveryMinutes: integer(0, 1440),
     veganSurcharge: money,
     homeTitle: clean(120),
     homeDescription: txt(650),
@@ -132,6 +141,7 @@ const quantity = z.number().finite().nonnegative().max(10000000);
 const unit = z.enum(["g", "kg", "oz", "ml", "L", "l", "fl_oz", "pz"]);
 const dates = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const kitchenActions = new Set([
+  "order.reprint",
   "order.accept",
   "order.ready",
   "order.dispatch",
@@ -149,12 +159,13 @@ async function kds(d: DB, action: string, key: string, s: Settings) {
         status: string;
         order_id: string;
         order_status: string;
+        channel: string;
       }>(
-        `select u.id,u.status,o.id as order_id,o.status as order_status from order_item_units u join order_items i on i.id=u.item_id join orders o on o.id=i.order_id where u.id=$1`,
+        `select u.id,u.status,o.channel,o.id as order_id,o.status as order_status from order_item_units u join order_items i on i.id=u.item_id join orders o on o.id=i.order_id where u.id=$1`,
         [key],
       ),
     );
-    requireState(u, "Unidad inexistente.", 404);
+    requireState(u && (!isCatalogCMS() || u.channel === "pos"), "Unidad inexistente.", 404);
     requireState(
       ["preparing", "baking"].includes(u.order_status),
       "Acepta el pedido antes de manejar el horno.",
@@ -191,12 +202,12 @@ async function kds(d: DB, action: string, key: string, s: Settings) {
     return;
   }
   const o = list(
-    await d.query<{ status: string; mode: string; paid_at: string | null }>(
-      "select status,mode,paid_at from orders where id=$1",
+    await d.query<{ status: string; mode: string; channel: string; paid_at: string | null; external: boolean }>(
+      "select status,mode,channel,paid_at,((channel='uber' and payment_gateway='uber-sandbox') or (channel='pos' and external_platform is not null and payment_status='external_pending_settlement')) as external from orders where id=$1",
       [key],
     ),
   );
-  requireState(o?.paid_at, "Pedido de cocina inexistente.", 404);
+  requireState(o && (!isCatalogCMS() || o.channel === "pos") && (o.paid_at || o.external), "Pedido de cocina inexistente.", 404);
   const transition: Record<string, [string[], string]> = {
     "order.accept": [["confirmed"], "preparing"],
     "order.ready": [["preparing", "baking"], "ready"],
@@ -221,7 +232,9 @@ async function kds(d: DB, action: string, key: string, s: Settings) {
     key,
     to,
   ]);
-  if (to === "ready" || to === "dispatched")
+  if (o.channel === "uber" && o.external && to === "ready")
+    await d.query("update uber_sandbox_orders set ready_sync='pendiente' where local_id=$1",[key]);
+  if (!o.external && (to === "ready" || to === "dispatched"))
     await orderNotify(
       d,
       s,
@@ -382,20 +395,22 @@ async function catalog(d: DB, action: string, raw: unknown) {
         .trim()
         .regex(/^[\w-]{1,40}$/),
       percent: z.number().min(0).max(100),
+      webOnly: z.boolean().optional(),
       enabled: z.boolean(),
     })
     .parse(raw);
+  requireState(!v.webOnly || v.percent <= 30, "El descuento máximo de venta directa es 30%.", 422);
   return (
     await d.query(
-      "insert into promotions values(coalesce($1::uuid,gen_random_uuid()),$2,$3,$4) on conflict(id) do update set code=excluded.code,percent=excluded.percent,enabled=excluded.enabled returning id",
-      [v.id ?? null, v.code.toUpperCase(), v.percent, v.enabled],
+      "insert into promotions(id,code,percent,enabled,web_only) values(coalesce($1::uuid,gen_random_uuid()),$2,$3,$4,coalesce($5,false)) on conflict(id) do update set code=excluded.code,percent=excluded.percent,enabled=excluded.enabled,web_only=coalesce($5,promotions.web_only) returning id",
+      [v.id ?? null, v.code.toUpperCase(), v.percent, v.enabled, v.webOnly ?? null],
     )
   )[0];
 }
 async function inventory(d: DB, action: string, raw: unknown, s: Settings) {
   if (action === "sauce.save") {
     const v = z.object({ id, basilGrams: pos.nullable(), oilMl: pos.nullable(), yieldGrams: pos.nullable() }).strict().parse(raw);
-    const result = await d.query<{id: string}>(`update ingredients set mother_formula=mother_formula || $2::jsonb
+    const result = await d.query<{id: string}>(`update ingredients set mother_formula=mother_formula || $2::text::jsonb
       where id=$1 and mother_formula->>'kind'='salsa' returning id`, [v.id, JSON.stringify({ basilGrams: v.basilGrams, oilMl: v.oilMl, yieldGrams: v.yieldGrams })]);
     requireState(result.length, "Receta madre desconocida.");
     return result[0];
@@ -822,12 +837,17 @@ export async function mutate(
     "Permisos insuficientes.",
     403,
   );
+  if (action === "pos.income" || action === "pos.externalCommission")
+    requireState(role === "ADMIN", "Solo ADMIN puede editar el ingreso o la comisión.", 403);
   return (await db()).tx(async (d) => {
     if (isCatalogCMS()) {
-      requireState(["ADMIN","OWNER"].includes(role), "Permisos insuficientes.", 403);
+      const posOperation = catalogPosEnabled() && (action === "pos.charge" || action === "pos.income" || action === "pos.externalCommission" || (kitchenActions.has(action) && action !== "order.reprint"));
+      requireState(role !== "KITCHEN" || posOperation, "Permisos insuficientes.", 403);
       const editable = inventoryActions.has(action) || action.startsWith("product.") || ["settings.save","channel.presentation","channel.save","zone.save","promotion.save","recipe.save","sauce.save"].includes(action);
-      requireState(editable,"Esta operación requiere habilitar la cocina.",409);
+      requireState(editable || posOperation,"Esta operación requiere habilitar la cocina.",409);
       await d.query("select set_config('pl.staff_id', $1, true)",[id.parse(actor)]);
+      if (catalogPosEnabled() && action === "settings.save")
+        await d.query("select set_config('pl.pos_settings','on',true)");
     }
     await lock(d);
     if (["purchase.create", "opening.create", "movement.create"].includes(action)) {
@@ -843,10 +863,42 @@ export async function mutate(
         }
       }
     }
+    if (action === "pos.externalCommission") {
+      const v = z.object({id, previous: money.nullable(), commission: money}).strict().parse(payload);
+      const [sale] = await d.query<{gross: number; fee: number | null}>(
+        `select f.gross,f.fee from finance_sales f join orders o on o.id=f.order_id where o.id=$1
+          and o.channel='pos' and o.external_platform is not null and o.payment_status='external_pending_settlement'`, [v.id]);
+      requireState(sale && v.commission <= sale.gross, "Revisa la comisión del pedido externo.", 422);
+      requireState(sale.fee === v.previous, "La comisión cambió. Actualiza el pedido.");
+      if (sale.fee !== v.commission) {
+        const changed = await d.query("update finance_sales set fee=$2 where order_id=$1 returning id", [v.id, v.commission]);
+        requireState(changed.length === 1, "No se pudo guardar la comisión.", 403);
+        await d.query("insert into audit_logs(actor,action,entity) values($1,'pos.externalCommission',$2)", [actor, v.id]);
+        await signal(d, "staff");
+      }
+      return { ok: true, id: v.id };
+    }
+    if (action === "pos.income") {
+      const v = z.object({id, previous: money, amount: money, reason: clean(300)}).strict().parse(payload);
+      const [order] = await d.query<{total: number}>(
+        "select total from orders where id=$1 and channel='pos' and payment_gateway='manual' and payment_status='manual' for update", [v.id]);
+      requireState(order, "Esta orden no tiene un ingreso de venta directa.", 422);
+      requireState(order.total === v.previous, "El importe cambió. Actualiza el pedido.");
+      requireState(v.amount !== v.previous, "Indica un importe diferente.", 422);
+      await d.query(`insert into pl_finance.pos_income_history(order_id,actor,previous_amount,new_amount,reason)
+        values($1,$2,$3,$4,$5)`, [v.id, actor, v.previous, v.amount, v.reason]);
+      await signal(d, "staff");
+      return { ok: true, id: v.id };
+    }
     if (!isCatalogCMS()) await expire(d);
+    if (action === "pos.charge") return createPosSale(d, payload, actor, role === "ADMIN");
     const s = await settings(d);
     let result: { id?: unknown } | undefined;
-    if (kitchenActions.has(action)) {
+    if (action === "order.reprint") {
+      const v=z.object({id,requestId:id}).parse(payload);
+      await queueLabels(d,v.id,v.requestId,false);
+      result={id:v.id};
+    } else if (kitchenActions.has(action)) {
       const { id: key } = identifier.parse(payload);
       await kds(d, action, key, s);
       result = { id: key };
@@ -860,7 +912,7 @@ export async function mutate(
           notifications: { ...s.notifications, ...v.notifications },
         };
       await d.query(
-        "update store_settings set value=$1::jsonb where singleton",
+        "update store_settings set value=$1::text::jsonb where singleton",
         [JSON.stringify(updated)],
       );
       await d.query(

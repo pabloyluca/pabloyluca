@@ -6,6 +6,10 @@ export function isCatalogCMS() {
   return process.env.COMMERCE_MODE === "catalog-cms";
 }
 
+export function catalogPosEnabled() {
+  return isCatalogCMS() && process.env.POS_ENABLED === "true";
+}
+
 export function isVisualPreview() {
   return process.env.COMMERCE_MODE === "visual-preview";
 }

@@ -44,6 +44,7 @@ export function ProductEditor({
   editing,
   onClose,
   onSave,
+  stockIssue,
 }: {
   product: Product;
   surcharge: number;
@@ -51,6 +52,7 @@ export function ProductEditor({
   editing: boolean;
   onClose: () => void;
   onSave: (line: CartLine) => void;
+  stockIssue?: (line: CartLine) => string;
 }) {
   const [quantity, setQuantity] = useState(initial.quantity);
   const [removed, setRemoved] = useState(
@@ -67,6 +69,8 @@ export function ProductEditor({
     ? product.canSwap && product.veganAvailable
     : (product.standardAvailable ?? product.available);
   const [note, setNote] = useState(initial.note);
+  const line: CartLine = { productId: product.id, ...(vegan ? { cheese: "vegan" } : {}), removed, note: note.trim(), quantity };
+  const issue = stockIssue?.(line);
   return (
     <Dialog title="Personaliza tu pizza" onClose={onClose}>
       <div className="pl-dialog-body">
@@ -86,7 +90,7 @@ export function ProductEditor({
                 type="radio"
                 name="cheese"
                 checked={!vegan}
-                disabled={product.standardAvailable === false}
+                disabled={!stockIssue && product.standardAvailable === false}
                 onChange={() => setVegan(false)}
               />
               Mozzarella tradicional — Incluido
@@ -96,7 +100,7 @@ export function ProductEditor({
                 type="radio"
                 name="cheese"
                 checked={vegan}
-                disabled={!product.veganAvailable}
+                disabled={!stockIssue && !product.veganAvailable}
                 onChange={() => {
                   setVegan(true);
                   setRemoved(
@@ -105,7 +109,7 @@ export function ProductEditor({
                 }}
               />
               Queso vegano — +{money(surcharge)}
-              {!product.veganAvailable && " · Agotado"}
+              {!stockIssue && !product.veganAvailable && " · Agotado"}
             </label>
             {vegan && (
               <small>
@@ -154,6 +158,7 @@ export function ProductEditor({
             Esta personalización se aplicará a las {quantity} pizzas.
           </small>
         )}
+        {issue && <small role="status">{issue}</small>}
         <div className="pl-edit-actions">
           <Stepper
             quantity={quantity}
@@ -163,16 +168,8 @@ export function ProductEditor({
           <button
             className="pl-primary"
             type="button"
-            disabled={!allowed}
-            onClick={() =>
-              onSave({
-                productId: product.id,
-                ...(vegan ? { cheese: "vegan" as const } : {}),
-                removed,
-                note: note.trim(),
-                quantity,
-              })
-            }
+            disabled={stockIssue ? !!issue : !allowed}
+            onClick={() => onSave(line)}
           >
             <ShoppingBag size={17} />
             {editing ? "Guardar cambios" : "Agregar al carrito"} ·{" "}

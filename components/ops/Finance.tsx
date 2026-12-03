@@ -163,7 +163,7 @@ export function Finance({ data, range, onRange, mutate, reports }: Props) {
       </div>
       {!reports && (
         <Panel title="Comisiones por canal">
-          {data.channels.map((c) => (
+          {data.channels.filter((c) => c.id !== "pos").map((c) => (
             <button
               className="op-editrow"
               key={c.id}
@@ -364,7 +364,7 @@ function FinanceEditor({
             <Field label="Canal">
               <select required name="channel">
                 {data.channels
-                  .filter((c) => c.id !== "store")
+                  .filter((c) => c.id !== "store" && c.id !== "pos")
                   .map((c) => (
                     <option value={c.id} key={c.id}>
                       {c.name}
