@@ -52,6 +52,8 @@ test("permisos PostgreSQL reales para anónimo, cliente, KITCHEN, ADMIN y OWNER 
         "support_requests",
         "notification_events",
         "audit_logs",
+        "label_templates",
+        "sandbox_label_jobs",
       ])
         await assert.rejects(
           pg.query("select * from " + table),

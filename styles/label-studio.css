@@ -1,0 +1,21 @@
+dialog.studio { width:min(1040px,96vw); max-width:none; max-height:92dvh; padding:0; margin:auto; border:1px solid var(--op-line); border-radius:14px; color:var(--op-ink); background:var(--op-card); }
+.studio::backdrop { background:rgb(12 31 22 / .56); }
+.studio header,.studio-block-head,.studio-library,.studio-actions,.studio-controls { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.studio header,.studio-block-head { justify-content:space-between; }
+.studio header { padding:16px 22px; border-bottom:1px solid var(--op-line); }
+.studio header small { color:var(--op-muted); }
+.studio .studio-work { display:grid; grid-template-columns:minmax(0,1.25fr) minmax(270px,.85fr); margin:0; padding:0; border:0; }
+.studio-editor,.studio-preview { padding:20px; display:grid; align-content:start; gap:14px; min-width:0; }
+.studio-editor label { display:grid; gap:4px; font-size:13px; }
+.studio-library { align-items:end; }
+.studio-library label { flex:1; min-width:0; }
+.studio-block { display:grid; gap:8px; padding:12px; border:1px solid var(--op-line); border-radius:9px; }
+.studio-block textarea { width:100%; resize:vertical; }
+.studio-controls { align-items:end; }
+.studio-controls label.studio-bold { display:flex; align-items:center; min-height:38px; gap:4px; }
+.op-app .studio button,.op-app .pos-studio-open { padding:7px 10px; min-height:36px; border-radius:7px; background:var(--op-card); border:1px solid var(--op-line); }
+.op-app .studio button.studio-primary { color:white; background:var(--op-green); border-color:var(--op-green); }
+.studio-preview { background:var(--op-soft); justify-items:center; position:sticky; top:0; align-self:start; }
+.studio-preview img { width:min(100%,300px); aspect-ratio:2/3; background:white; box-shadow:0 2px 8px #16241a26; }
+.studio .studio-feedback { margin:0; padding:10px 20px; border-top:1px solid var(--op-line); }
+@media(max-width:720px) { .studio .studio-work { grid-template-columns:minmax(0,1fr); } .studio-preview { position:static; } .studio-editor,.studio-preview { padding:14px; } }

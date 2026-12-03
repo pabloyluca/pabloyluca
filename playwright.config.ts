@@ -1,8 +1,10 @@
+import { randomUUID } from "node:crypto";
 import { defineConfig } from "@playwright/test";
 import { existsSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 if (existsSync(".env.local")) process.loadEnvFile(".env.local");
+process.env.PL_QA_STUDIO_TOKEN ??= randomUUID();
 const baseURL = "http://127.0.0.1:3218";
 const chrome =
   process.env.PLAYWRIGHT_CHANNEL ??
@@ -29,6 +31,7 @@ export default defineConfig({
     timeout: 90000,
     env: {
       COMMERCE_MODE: "sandbox",
+      PRINT_AGENT_TOKEN: process.env.PL_QA_STUDIO_TOKEN,
       APP_URL: baseURL,
       PABLO_DATA_DIR: "memory://",
       PABLO_UPLOAD_DIR: mkdtempSync(join(tmpdir(), "pl-e2e-uploads-")),

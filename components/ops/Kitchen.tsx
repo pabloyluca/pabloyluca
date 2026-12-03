@@ -57,9 +57,11 @@ function play(ctx: AudioContext, alarm: boolean) {
   });
 }
 export function Kitchen({
+  canReprintPos,
   sandbox,
   visualPreview,
 }: {
+  canReprintPos: boolean;
   sandbox: boolean;
   visualPreview: boolean;
 }) {
@@ -256,6 +258,7 @@ export function Kitchen({
                     <OrderCard
                       key={o.id}
                       order={o}
+                      canReprintPos={canReprintPos}
                       now={now}
                       mutate={mutate}
                       disabled={busy || !online || !!issue}
@@ -363,12 +366,14 @@ export function Kitchen({
   );
 }
 function OrderCard({
+  canReprintPos,
   order,
   now,
   mutate,
   disabled,
   capacityFree,
 }: {
+  canReprintPos: boolean;
   order: KitchenOrder;
   now: number;
   mutate: Mutate;
@@ -423,7 +428,7 @@ function OrderCard({
         />
       ))}
       <div className="kds-order-buttons">
-        {order.uber && <button disabled={disabled} onClick={()=>void reprint()}>Reimprimir etiquetas</button>}
+        {(order.uber || order.channel === "store" || (order.channel === "pos" && canReprintPos)) && <button disabled={disabled} onClick={()=>void reprint()}>Reimprimir etiquetas</button>}
         {order.status === "confirmed" && (
           <button disabled={disabled} onClick={() => verb("accept")}>
             <ChefHat /> Aceptar y preparar
