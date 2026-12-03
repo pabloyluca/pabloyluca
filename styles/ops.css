@@ -1917,3 +1917,9 @@
 .op-channel-editor summary {cursor:pointer;font-weight:650;margin-bottom:10px}
 
 .kds-vegan {display:block;background:#16492b;color:#fff;padding:5px 8px;border-radius:5px;font-size:12px;line-height:1.25}
+.op-mp-form { display: grid; gap: .85rem; max-width: 40rem; }
+.op-mp-form fieldset { padding: .8rem; border: 1px solid #d7d9ce; border-radius: .5rem; }
+.op-mp-days { display: flex; flex-wrap: wrap; gap: .7rem; margin: .5rem 0; }
+.op-mp-form input[type=checkbox] { width: auto; min-height: auto; }
+.op-mp-ledger td small { display: block; white-space: nowrap; }
+.op-mp-ledger details { overflow-wrap: anywhere; }

@@ -1,3 +1,4 @@
+import { shortages } from "../stock-availability";
 import { z } from "zod";
 import type { DB } from "../db";
 import type {
@@ -74,6 +75,11 @@ export async function settings(d: DB): Promise<Settings> {
 }
 export const publicSettings = (s: Settings) => ({
   open: s.open,
+  directEnabled: s.directEnabled,
+  minimumWeb: s.minimumWeb,
+  pickupMinutes: s.pickupMinutes,
+  deliveryMinutes: s.deliveryMinutes,
+  pickupLocation: s.pickupLocation,
   pickup: s.pickup,
   delivery: s.delivery,
   veganSurcharge: s.veganSurcharge,
@@ -113,44 +119,56 @@ export function convert(quantity: number, unit: string, base: string) {
   requireState(v > 0 && Number.isFinite(v), "Cantidad fuera de rango.", 422);
   return v;
 }
-export const stockSQL = `select i.id,i.stock-coalesce((select sum(r.quantity) from inventory_reservations r join orders o on o.id=r.order_id where r.ingredient_id=i.id and r.status='held' and o.expires_at>now()),0) as free from ingredients i`;
-export const doughSQL = `select b.id,b.remaining-coalesce((select sum(r.quantity) from inventory_reservations r join orders o on o.id=r.order_id where r.batch_id=b.id and r.status='held' and o.expires_at>now()),0) as free,b.expires_at from dough_batches b where b.status='ready' and b.expires_at>now()`;
+export const stockSQL = `select i.id,i.name,i.unit,i.stock-coalesce(h.quantity,0) as free
+  from ingredients i left join pl_stock.active_holds() h on h.resource_id=i.id and not h.is_batch`;
+export const doughSQL = `select b.id,b.remaining-coalesce(h.quantity,0) as free,b.expires_at
+  from dough_batches b left join pl_stock.active_holds() h on h.resource_id=b.id and h.is_batch
+  where b.status='ready' and b.expires_at>now()`;
 export async function products(d: DB, publicOnly = false, limitDough = false) {
-  const variants = await d.query<Product>(
-    `with stock as ( ${stockSQL} ), catalog as (
+  const rows = await d.query<Product & { portions: NonNullable<Product["stockPortions"]> }>(
+    `with stock as materialized ( ${stockSQL} ), dough as (
+      select coalesce(sum(greatest(free,0)),0) as free from (${doughSQL}) b
+    ), catalog as (
       select p.*, array(select l.label from product_ingredient_labels l join ingredients i on i.id=l.ingredient_id
         where l.product_id=p.id and i.cheese_role='base') as cheese_labels,
-      p.cheese_mode='swap' and exists(select 1 from recipe_items r join ingredients i on i.id=r.ingredient_id
-        where r.product_id=p.id and i.cheese_role='base') and not exists(select 1 from recipe_items r join ingredients i on i.id=r.ingredient_id where r.product_id=p.id and i.cheese_role='vegan') as compatible
+      p.cheese_mode='swap' and exists(select 1 from ingredients where cheese_role='vegan')
+        and exists(select 1 from recipe_items r join ingredients i on i.id=r.ingredient_id
+        where r.product_id=p.id and i.cheese_role='base') and not exists(select 1 from recipe_items r join ingredients i on i.id=r.ingredient_id
+        where r.product_id=p.id and i.cheese_role='vegan') as compatible
       from products p where not $2::boolean or not p.archived
     )
     select p.id,p.name,p.description,p.price,p.image,p.ingredients,p.removable,p.archived,p.position,p.available,
       p.slug,p.category,p.size_cm as "sizeCm",p.cheese_mode as "cheeseMode",p.diet_class as "dietClass",p.diet_verified as "dietVerified",
-      p.compatible as "canSwap",p.cheese_labels as "cheeseLabels",
-      ok.standard as "standardAvailable",p.compatible and ok.vegan as "veganAvailable"
+      p.compatible as "canSwap",p.cheese_labels as "cheeseLabels",variants.portions
     from catalog p cross join lateral (
-      select bool_or(enough) filter(where not swap) as standard,bool_or(enough) filter(where swap) as vegan
-      from (select swap,p.available and (not $1::boolean or exists(select 1 from (${doughSQL}) b where free>=1))
-        and not exists(select 1 from pl_line_recipe(p.id,'{}',swap) r left join stock s on s.id=r.ingredient_id
-          where (not $1::boolean or r.category<>'masa') group by r.ingredient_id,s.free having coalesce(s.free,0)<sum(r.base_quantity))
-        and not exists(select 1 from product_ingredient_labels l join ingredients i on i.id=l.ingredient_id join stock s on s.id=i.id
-          where l.product_id=p.id and l.label=any(p.ingredients) and s.free<=0 and (not swap or i.cheese_role is distinct from 'base'))
-        as enough from (values(false),(true)) choices(swap)) availability
-    ) ok order by p.position,p.name`,
+      select jsonb_object_agg(case when swap then 'vegan' else 'standard' end, parts) as portions
+      from (values (false),(true)) v(swap) cross join lateral (
+        select coalesce(jsonb_agg(to_jsonb(part) order by part.name), '[]'::jsonb) as parts from (
+          select s.id::text,s.name,s.unit,r.base_quantity as portion,s.free,
+            array(select l.label from product_ingredient_labels l where l.product_id=p.id and l.ingredient_id=s.id) as labels
+          from pl_line_recipe(p.id,'{}',v.swap) r join stock s on s.id=r.ingredient_id
+          where not $1::boolean or r.category<>'masa'
+          union all select 'dough','Masa lista','bolas',1,free,'{}'::text[] from dough
+            where $1 and exists(select 1 from recipe_items where product_id=p.id)
+        ) part
+      ) recipe where not swap or p.compatible
+    ) variants order by p.position,p.name`,
     [limitDough, publicOnly],
   );
-  return publicOnly
-    ? variants.map((p) => ({
-        ...p,
-        available: !!(p.standardAvailable || p.veganAvailable),
-      }))
-    : variants;
+  return rows.map(({ portions, ...p }) => {
+    const enough = (parts = [] as typeof portions.standard) =>
+      p.available && parts.length > 0 && !shortages([{ portions: parts, quantity: 1, removed: [] }]).length;
+    const standardAvailable = enough(portions.standard), veganAvailable = enough(portions.vegan);
+    return { ...p, standardAvailable, veganAvailable,
+      ...(publicOnly ? { available: standardAvailable || veganAvailable } : { stockPortions: portions }),
+    };
+  });
 }
 export const zones = (d: DB) =>
   d.query<Zone>("select * from delivery_zones order by name");
 export const promotions = (d: DB) =>
   d.query<Promotion>(
-    "select id,code,percent::float8,enabled from promotions order by code",
+    "select id,code,percent::float8,enabled,web_only as \"webOnly\" from promotions order by code",
   );
 export const ingredients = (d: DB) =>
   d.query<Ingredient>(
@@ -198,14 +216,25 @@ export async function orders(
   privateData: false,
 ): Promise<KitchenOrder[]>;
 export async function orders(d: DB, privateData: boolean) {
+  const sandbox = ["sandbox","online-sandbox"].includes(process.env.COMMERCE_MODE || "");
+  const joined = sandbox ? "left join uber_sandbox_orders ux on ux.local_id=o.id" : "";
+  const manual = "case when o.channel='pos' and o.external_platform is not null then o.created_at end";
+  const accepted = `coalesce(o.paid_at,${manual}${sandbox ? ",ux.accepted_at" : ""})`;
+  const uber = sandbox ? ",case when ux.local_id is not null then jsonb_build_object('code',ux.display_id,'readyAt',ux.ready_at,'source',ux.source,'readySync',ux.ready_sync) end as uber" : "";
   const extra = privateData
-    ? `,o.total,o.customer_name as name,o.phone,o.email,o.address,o.delivery_references as "references",o.notes,o.created_at as "createdAt"`
+    ? `,case when o.channel='pos' and o.external_platform is null then jsonb_build_object('subtotal',o.subtotal,'discount',o.discount,
+        'surcharge',o.pos_surcharge,'operator',o.pos_operator,'method',(select method from payments where id=o.settled_payment_id)) end as "posReceipt",
+        case when o.channel='pos' and o.external_platform is not null then (select fee from finance_sales where order_id=o.id) end as "externalCommission",
+        (select jsonb_agg(jsonb_build_object('actor',h.actor,'date',h.created_at,'previous',h.previous_amount,
+          'amount',h.new_amount,'reason',h.reason) order by h.id) from pl_finance.pos_income_history h where h.order_id=o.id) as "incomeHistory",
+        o.total,o.customer_name as name,o.phone,o.email,o.address,o.delivery_references as "references",o.notes,o.created_at as "createdAt"`
     : "";
   return d.query<
     KitchenOrder | AdminOrder
-  >(`select o.id,o.number,o.status,o.mode,o.payment_status as "paymentStatus",o.paid_at as "paidAt"${extra},
+  >(`select o.id,o.number,o.status,o.mode,o.channel,o.payment_status as "paymentStatus",${accepted} as "paidAt"${extra}${uber},
+ case when o.channel='pos' and o.external_platform is not null then jsonb_build_object('platform',o.external_platform,'folio',o.external_folio) end as "externalPos",
  coalesce((select jsonb_agg(jsonb_build_object('id',u.id,'name',i.name,'image',i.image,'removed',i.removed,'note',i.note,'cheese',i.cheese,'cheeseSupplement',i.cheese_supplement,'status',u.status,'startedAt',u.started_at,'endsAt',u.ends_at) order by i.id,u.ordinal) from order_items i join order_item_units u on u.item_id=i.id where i.order_id=o.id),'[]') as units
- from orders o ${privateData ? "" : "where o.paid_at is not null and o.status in ('confirmed','preparing','baking','ready','dispatched')"} order by o.created_at ${privateData ? "desc limit 300" : "asc"}`);
+ from orders o ${joined} ${privateData ? "" : `where ${accepted} is not null and o.status in ('confirmed','preparing','baking','ready','dispatched')`} order by o.created_at ${privateData ? "desc limit 300" : "asc"}`);
 }
 export async function notify(
   d: DB,
@@ -221,7 +250,7 @@ export async function notify(
 ) {
   const state = s.notifications[opts.type] === false ? "skipped" : "pending";
   await d.query(
-    `insert into notification_events(dedupe,type,recipient,subject,order_id,payload,state) values($1,$2,$3,$4,$5,$6::jsonb,$7) on conflict(dedupe) do nothing`,
+    `insert into notification_events(dedupe,type,recipient,subject,order_id,payload,state) values($1,$2,$3,$4,$5,$6::text::jsonb,$7) on conflict(dedupe) do nothing`,
     [
       opts.key,
       opts.type,

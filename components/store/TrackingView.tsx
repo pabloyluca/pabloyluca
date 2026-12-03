@@ -3,9 +3,17 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { OrderStatus, Tracking } from "@/lib/contracts";
 import { ArrowLeft, Check, ChefHat, Clock3, MapPin, Truck } from "lucide-react";
 import { Live } from "@/components/Live";
-import { CART_KEY, requestJson, statusNames } from "./utils";
+import { MercadoBrick } from "./MercadoBrick";
+import { financialStatus } from "@/lib/financial-status";
+import { money, CART_KEY, requestJson, statusNames } from "./utils";
 
-export function TrackingView({ token }: { token: string }) {
+export function TrackingView({
+  token,
+  publicKey,
+}: {
+  token: string;
+  publicKey?: string;
+}) {
   const [order, setOrder] = useState<Tracking | null>(null);
   const [error, setError] = useState("");
   const [online, setOnline] = useState(true);
@@ -17,8 +25,10 @@ export function TrackingView({ token }: { token: string }) {
         if (current !== version.current) return;
         setOrder(result);
         setError("");
-        const paid = result.paymentStatus === "approved";
-        const closed = result.status === "cancelled";
+        const paid = result.paid > 0;
+        const closed =
+          result.status === "cancelled" &&
+          !["processing", "disputed"].includes(result.paymentStatus);
         if (paid || closed) {
           try {
             const purchase = JSON.parse(
@@ -56,6 +66,32 @@ export function TrackingView({ token }: { token: string }) {
       window.removeEventListener("pl:change", refresh);
     };
   }, [refresh]);
+  useEffect(() => {
+    if (
+      !order?.attempt ||
+      !["pending", "processing"].includes(order.paymentStatus) ||
+      !online
+    )
+      return;
+    let active = true;
+    const poll = async () => {
+      try {
+        await requestJson("/api/pagos/conciliar", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ token }),
+        });
+      } catch {
+        /* El webhook sigue activo. */
+      }
+      if (active) refresh();
+    };
+    const timer = window.setInterval(poll, 12000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [order?.attempt, order?.paymentStatus, online, token, refresh]);
   const cancelReason: Record<string, string> = {
     rejected:
       "El proveedor rechazó el pago. Puedes volver al menú para intentarlo de nuevo.",
@@ -114,6 +150,53 @@ export function TrackingView({ token }: { token: string }) {
                 ? "Recolección en cocina"
                 : "Entrega a domicilio"}
             </p>
+            <section className="pl-receipt" aria-label="Resumen del pedido">
+              <strong>
+                {financialStatus[order.paymentStatus] || order.paymentStatus}
+              </strong>
+              {order.products.map((p, i) => (
+                <p key={i}>
+                  {p.quantity} × {p.name}
+                  {p.cheese ? " · Queso vegano" : ""}
+                  {p.note && " · " + p.note}
+                </p>
+              ))}
+              {order.address && <p>Entrega en {order.address}</p>}
+              <p>
+                Importe pagado <strong>{money(order.paid)} MXN</strong>
+              </p>
+              {order.refunded > 0 && (
+                <p>Importe revertido {money(order.refunded)} MXN</p>
+              )}
+              {order.estimatedAt && !["cancelled","review"].includes(order.status) && <p>
+                {order.mode === "pickup" ? "Recolección estimada" : "Entrega estimada"} · {new Date(order.estimatedAt).toLocaleTimeString("es-MX",{timeZone:"America/Cancun",hour:"2-digit",minute:"2-digit"})}
+              </p>}
+              {order.eta && (
+                <p>
+                  Salida estimada del horno ·{" "}
+                  {new Date(order.eta).toLocaleTimeString("es-MX", {
+                    timeZone: "America/Cancun",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
+                </p>
+              )}
+            </section>
+            {order.flow !== "pro" && publicKey && order.paymentId && (
+              <MercadoBrick
+                publicKey={publicKey}
+                token={token}
+                paymentId={order.paymentId}
+                challenge={order.challenge}
+              />
+            )}
+            {order.status === "pending" &&
+              (!order.attempt || (order.flow === "pro" && (!order.paymentId || ["rejected","cancelled"].includes(order.paymentStatus)))) &&
+              ["pending","rejected","cancelled"].includes(order.paymentStatus) && (
+                <a className="pl-back" href={"/pago/" + token}>
+                  Continuar al pago
+                </a>
+              )}
             {order.status === "pending" && (
               <p className="pl-note">
                 <Clock3 size={16} />{" "}

@@ -28,7 +28,7 @@ export const config = {
   matcher: [
     "/admin/:path*",
     "/kitchen/:path*",
-    "/api/admin",
+    "/api/admin/:path*",
     "/api/kitchen",
     "/api/ops",
     "/api/live",

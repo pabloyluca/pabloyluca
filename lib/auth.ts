@@ -54,7 +54,7 @@ export async function getStaff(): Promise<Staff | null> {
     const [role, expires, signature, ...extra] = raw.split(".");
     if (
       extra.length ||
-      !["OWNER", "KITCHEN"].includes(role) ||
+      !["OWNER", "ADMIN", "KITCHEN"].includes(role) ||
       !signature ||
       !Number.isFinite(Number(expires)) ||
       Number(expires) <= Date.now() ||
@@ -65,7 +65,7 @@ export async function getStaff(): Promise<Staff | null> {
       id:
         role === "OWNER"
           ? "00000000-0000-4000-8000-000000000001"
-          : "00000000-0000-4000-8000-000000000002",
+          : role === "ADMIN" ? "00000000-0000-4000-8000-000000000003" : "00000000-0000-4000-8000-000000000002",
       role: role as Role,
     };
   }
@@ -100,7 +100,7 @@ export async function signIn(
     }
     return { id: data.user.id, role };
   }
-  for (const role of ["OWNER", "KITCHEN"] as const) {
+  for (const role of ["OWNER", "ADMIN", "KITCHEN"] as const) {
     const target = process.env["SANDBOX_" + role + "_EMAIL"],
       secret = process.env["SANDBOX_" + role + "_PASSWORD"];
     if (

@@ -1,6 +1,9 @@
 /** Money is stored in integer MXN centavos. Times are ISO 8601 with timezone. */
 export type Role = "OWNER" | "ADMIN" | "KITCHEN";
+export const posMethods = { cash: "Efectivo", transfer: "Transferencia", card: "Tarjeta", mercadopago: "Mercado Pago" } as const;
+export type PosMethod = keyof typeof posMethods;
 export type Channel =
+  | "pos"
   | "store"
   | "whatsapp"
   | "uber"
@@ -28,6 +31,7 @@ export interface Product {
   dietVerified?: boolean;
   canSwap?: boolean;
   standardAvailable?: boolean;
+  stockPortions?: { standard: import("./stock-availability").StockPortion[]; vegan?: import("./stock-availability").StockPortion[] };
   veganAvailable?: boolean;
   cheeseLabels?: string[];
   id: string;
@@ -42,6 +46,11 @@ export interface Product {
   position: number;
 }
 export interface Settings {
+  directEnabled?: boolean;
+  minimumWeb?: number;
+  pickupMinutes?: number;
+  deliveryMinutes?: number;
+  pickupLocation?: string;
   veganSurcharge?: number;
   open: boolean;
   pickup: boolean;
@@ -67,6 +76,7 @@ export interface Zone {
   enabled: boolean;
 }
 export interface Promotion {
+  webOnly?: boolean;
   id: string;
   code: string;
   percent: number;
@@ -80,6 +90,7 @@ export interface Menu {
     | "open"
     | "pickup"
     | "delivery"
+    | "directEnabled" | "minimumWeb" | "pickupMinutes" | "deliveryMinutes" | "pickupLocation"
     | "veganSurcharge"
     | "homeTitle"
     | "homeDescription"
@@ -102,7 +113,7 @@ export interface CheckoutInput {
   items: CartLine[];
   name: string;
   phone: string;
-  email: string;
+  email?: string;
   mode: Mode;
   address?: string;
   postcode?: string;
@@ -112,6 +123,7 @@ export interface CheckoutInput {
   promoCode?: string;
 }
 export interface CheckoutResult {
+  flow?: "bricks" | "pro";
   id: string;
   token: string;
   number: number;
@@ -123,6 +135,16 @@ export interface CheckoutResult {
   status: OrderStatus;
 }
 export interface Tracking {
+  flow?: "bricks" | "pro";
+  estimatedAt?: string | null;
+  address: string;
+  paid: number;
+  products: {name:string; quantity:number; cheese:string|null; note:string}[];
+  paymentId: string|null;
+  challenge: {externalResourceURL:string; creq:string}|null;
+  attempt: boolean;
+  refunded: number;
+  eta: string|null;
   number: number;
   status: OrderStatus;
   mode: Mode;
@@ -142,6 +164,9 @@ export interface Unit {
   endsAt: string | null;
 }
 export interface KitchenOrder {
+  channel?: string;
+  externalPos?: { platform: import("./sales-channels").PlatformId; folio: string } | null;
+  uber?: { code:string; readyAt:string | null; source:string; readySync:string | null } | null;
   id: string;
   number: number;
   status: OrderStatus;
@@ -244,6 +269,9 @@ export interface ChannelConfig {
   commission: number | null;
 }
 export interface AdminOrder extends KitchenOrder {
+  externalCommission?: number | null;
+  incomeHistory?: {actor: string; date: string; previous: number; amount: number; reason: string}[];
+  posReceipt?: { subtotal: number; discount: number; surcharge: number; method: PosMethod; operator: string } | null;
   total: number;
   name: string;
   phone: string;
@@ -271,6 +299,7 @@ export interface Purchase {
   supplier: string;
 }
 export interface AdminData {
+  uberReviews?: {id:string; code:string|null; issue:string}[];
   purchases: Purchase[];
   settings: Settings;
   products: Product[];
@@ -295,7 +324,16 @@ export interface PaymentUpdate {
     | "rejected"
     | "cancelled"
     | "refunded"
-    | "charged_back";
+    | "charged_back"
+    | "processing"
+    | "disputed";
+  method?: string;
+  taxes?: number;
+  net?: number;
+  creditedAt?: string;
+  providerCreatedAt?: string;
+  environment?: "test" | "production";
+  challenge?: {externalResourceURL:string;creq:string};
   amount: number;
   currency: string;
   refunded?: number;

@@ -524,6 +524,11 @@ export function StoreConfig({
               void save(
                 e,
                 (f) => ({
+                  directEnabled: f.has("directEnabled"),
+                  minimumWeb: Math.round(Number(f.get("minimumWeb")) * 100),
+                  pickupLocation: String(f.get("pickupLocation") || ""),
+                  pickupMinutes: Number(f.get("pickupMinutes")),
+                  deliveryMinutes: Number(f.get("deliveryMinutes")),
                   hours: String(f.get("hours")),
                   pickup: f.has("pickup"),
                   delivery: f.has("delivery"),
@@ -533,6 +538,11 @@ export function StoreConfig({
               )
             }
           >
+            <label className="op-check"><input type="checkbox" name="directEnabled" defaultChecked={s.directEnabled ?? false} /> Habilitar pedidos directos web</label>
+            <Field label="Pedido mínimo web después de descuentos (MXN)"><input name="minimumWeb" type="number" min="0" step="0.01" defaultValue={(s.minimumWeb ?? 0)/100} /></Field>
+            <Field label="Sucursal de recolección"><input name="pickupLocation" maxLength={200} defaultValue={s.pickupLocation} /></Field>
+            <Field label="Recolección estimada (minutos)"><input name="pickupMinutes" type="number" min="1" max="1440" defaultValue={s.pickupMinutes || ""} /></Field>
+            <Field label="Entrega estimada (minutos)"><input name="deliveryMinutes" type="number" min="1" max="1440" defaultValue={s.deliveryMinutes || ""} /></Field>
             <Field label="Horario publicado">
               <textarea name="hours" defaultValue={s.hours} />
             </Field>
@@ -746,6 +756,7 @@ function Zones({ data, mutate }: Props) {
 }
 function Promotions({ data, mutate }: Props) {
   const [id, setId] = useState<string | null>(null);
+  const [webOnly, setWebOnly] = useState(true);
   const p = data.promotions.find((v) => v.id === id);
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -755,6 +766,7 @@ function Promotions({ data, mutate }: Props) {
         ...(p ? { id: p.id } : {}),
         code: String(f.get("code")).trim().toUpperCase(),
         percent: Number(f.get("percent")),
+        webOnly,
         enabled: f.has("enabled"),
       })
     )
@@ -764,15 +776,15 @@ function Promotions({ data, mutate }: Props) {
     <Panel
       title="Promociones"
       action={
-        <button className="op-secondary" onClick={() => setId("new")}>
+        <button className="op-secondary" onClick={() => { setWebOnly(true); setId("new"); }}>
           <Plus size={15} /> Promoción
         </button>
       }
     >
       {data.promotions.length ? (
         data.promotions.map((v) => (
-          <button className="op-editrow" key={v.id} onClick={() => setId(v.id)}>
-            <strong>{v.code}</strong>
+          <button className="op-editrow" key={v.id} onClick={() => { setWebOnly(!!v.webOnly); setId(v.id); }}>
+            <strong>{v.code}{v.webOnly ? " · Exclusiva web" : ""}</strong>
             <b>{v.percent}%</b>
             <small>{v.enabled ? "Activa" : "Desactivada"}</small>
             <Pencil size={16} />
@@ -790,13 +802,17 @@ function Promotions({ data, mutate }: Props) {
             <Field label="Código de descuento">
               <input required name="code" defaultValue={p?.code} />
             </Field>
+            <label className="op-check">
+              <input type="checkbox" checked={webOnly} onChange={(e) => setWebOnly(e.target.checked)} />
+              Exclusiva de pedido directo web
+            </label>
             <Field label="Descuento (%)">
               <input
                 required
                 name="percent"
                 type="number"
                 min={1}
-                max={100}
+                max={webOnly ? 30 : 100}
                 defaultValue={p?.percent}
               />
             </Field>
@@ -804,7 +820,7 @@ function Promotions({ data, mutate }: Props) {
               <input
                 name="enabled"
                 type="checkbox"
-                defaultChecked={p?.enabled ?? true}
+                defaultChecked={p?.enabled ?? false}
               />{" "}
               Promoción activa
             </label>

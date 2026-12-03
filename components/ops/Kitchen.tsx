@@ -1,4 +1,5 @@
 "use client";
+import { platformNames } from "@/lib/sales-channels";
 import { useEffect, useRef, useState } from "react";
 import {
   AlarmClock,
@@ -374,6 +375,11 @@ function OrderCard({
   disabled: boolean;
   capacityFree: boolean;
 }) {
+  const reprintKey = useRef<string | null>(null);
+  async function reprint() {
+    reprintKey.current ??= crypto.randomUUID();
+    if (await mutate("order.reprint",{id:order.id,requestId:reprintKey.current})) reprintKey.current=null;
+  }
   const ready =
     order.units.length > 0 && order.units.every((u) => u.status === "ready");
   const verb = (action: string) =>
@@ -390,7 +396,8 @@ function OrderCard({
       </div>
       <p className="kds-order-meta">
         {order.units.length} {order.units.length === 1 ? "pizza" : "pizzas"} ·
-        Pago confirmado
+        {order.externalPos ? `${platformNames[order.externalPos.platform]} · ${order.externalPos.folio} · Pendiente de liquidación`
+          : order.channel === "pos" ? "VENTA DIRECTA" : order.uber ? "UBER EATS · " + order.uber.code + " · SANDBOX" : order.channel === "store" ? "PEDIDO DIRECTO / WEB · Pago confirmado" : "Pago confirmado"}
       </p>
       <small className="kds-mode">
         {order.mode === "delivery" ? (
@@ -400,11 +407,14 @@ function OrderCard({
         )}{" "}
         {order.mode === "delivery" ? "Entrega a domicilio" : "Recolección"}
       </small>
+      {order.uber && <p className="kds-mode">{order.uber.readyAt && "Preparar para " + new Date(order.uber.readyAt).toLocaleTimeString("es-MX",{hour:"2-digit",minute:"2-digit",timeZone:"America/Cancun"})}
+        {order.uber.readySync && " · " + order.uber.readySync}</p>}
       {order.units.map((u, i) => (
         <UnitCard
           key={u.id}
           unit={u}
           index={i}
+          queuedAt={order.channel === "store" ? order.paidAt : undefined}
           now={now}
           allowStart={["preparing", "baking"].includes(order.status)}
           capacityFree={capacityFree}
@@ -413,6 +423,7 @@ function OrderCard({
         />
       ))}
       <div className="kds-order-buttons">
+        {order.uber && <button disabled={disabled} onClick={()=>void reprint()}>Reimprimir etiquetas</button>}
         {order.status === "confirmed" && (
           <button disabled={disabled} onClick={() => verb("accept")}>
             <ChefHat /> Aceptar y preparar
@@ -445,6 +456,7 @@ function OrderCard({
 }
 function UnitCard({
   unit: u,
+  queuedAt,
   index,
   now,
   allowStart,
@@ -452,6 +464,7 @@ function UnitCard({
   disabled,
   mutate,
 }: {
+  queuedAt?: string;
   unit: Unit;
   index: number;
   now: number;
@@ -501,6 +514,12 @@ function UnitCard({
         </div>
         {u.status === "ready" && <Check className="kds-ready" />}
       </div>
+      {u.status === "queued" && u.endsAt && (
+        <strong role="timer" aria-label={"Preparación de " + u.name + " " + (index + 1)}>
+          Preparación · {clock(rest)}
+        </strong>
+      )}
+      {queuedAt && u.status === "queued" && <small role="timer">En preparación · {clock(Math.max(0,Math.floor((now - Date.parse(queuedAt)) / 1000)))}</small>}
       {allowStart && u.status === "queued" && (
         <button
           className="kds-start"

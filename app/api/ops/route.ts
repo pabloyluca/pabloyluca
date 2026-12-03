@@ -1,7 +1,10 @@
+import { after } from "next/server";
+import { syncUberReady } from "@/lib/domain/uber-orders";
 import { z } from "zod";
 import { mutate } from "@/lib/domain";
 import { api, body, json, allStaff, staff, sameOrigin } from "@/lib/http";
-import { isCatalogCMS } from "@/lib/mode";
+import { catalogPosEnabled, isCatalogCMS } from "@/lib/mode";
+import { signal } from "@/lib/local-events";
 import { afterWrite } from "@/lib/after-write";
 export const POST = api(async (req) => {
   sameOrigin(req);
@@ -12,10 +15,12 @@ export const POST = api(async (req) => {
       payload: z.record(z.string(), z.unknown()),
     })
     .parse(await body(req));
-  if (isCatalogCMS() && action === "settings.save" && payload.open === true) {
+  if (isCatalogCMS() && !catalogPosEnabled() && action === "settings.save" && payload.open === true) {
     return json({ error: "La recepción de pedidos todavía está desactivada." }, 409);
   }
   const data = await mutate(action, payload, user.role, user.id);
-  afterWrite(!isCatalogCMS());
+  if (!isCatalogCMS() && action === "order.ready") after(syncUberReady);
+  if (action === "pos.income" || action === "pos.externalCommission") signal("staff");
+  else afterWrite(!isCatalogCMS());
   return json(data ?? { ok: true });
 });

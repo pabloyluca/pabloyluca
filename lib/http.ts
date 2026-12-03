@@ -18,7 +18,7 @@ export function api(fn: (req: Request) => Promise<Response>) {
     try {
       if (isCatalogCMS()) {
         const { pathname } = new URL(request.url);
-        if (["/api/checkout", "/api/sandbox/payment", "/api/webhooks/mercadopago", "/api/jobs"].includes(pathname)) {
+        if (pathname.startsWith("/api/pagos/") || ["/api/checkout", "/api/sandbox/payment", "/api/webhooks/mercadopago", "/api/jobs"].includes(pathname)) {
           return json({ error: "La cocina está cerrada." }, 503);
         }
       }
@@ -102,7 +102,7 @@ export async function budget(
   if (!(await checkRateLimit(digest, limit, seconds)))
     throw new HttpError(429, "Demasiados intentos. Intenta más tarde.");
 }
-export async function body(req: Request) {
+export async function rawBody(req: Request) {
   if (Number(req.headers.get("content-length") || 0) > 65536)
     throw new HttpError(413, "Solicitud demasiado grande.");
   const reader = req.body?.getReader();
@@ -119,8 +119,12 @@ export async function body(req: Request) {
     }
     chunks.push(next.value);
   }
+  return Buffer.concat(chunks);
+}
+export async function body(req: Request) {
+  const bytes = await rawBody(req);
   try {
-    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    return JSON.parse(bytes.toString("utf8"));
   } catch {
     throw new HttpError(400, "Formato inválido.");
   }

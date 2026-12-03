@@ -16,10 +16,11 @@ import {
   Wheat,
 } from "lucide-react";
 import { Live } from "@/components/Live";
-import type { CartLine, Menu, Product } from "@/lib/contracts";
+import type { CartLine, Menu } from "@/lib/contracts";
 import { Cart } from "./Cart";
 import { Dialog } from "./Dialog";
-import { ProductEditor, Stepper } from "./ProductEditor";
+import { ProductCard } from "./ProductCard";
+import { ProductEditor } from "./ProductEditor";
 import { CART_KEY, linePrice, money, requestJson, restoreCart } from "./utils";
 
 type Editor = { id: string; quantity: number; index?: number };
@@ -35,86 +36,6 @@ function KitchenBadge({ open }: { open: boolean }) {
         <small>{open ? "Pedidos abiertos" : "Volvemos pronto"}</small>
       </span>
     </div>
-  );
-}
-
-function Card({
-  product,
-  surcharge,
-  onOpen,
-}: {
-  product: Product;
-  surcharge: number;
-  onOpen: (id: string, qty: number) => void;
-}) {
-  const [qty, setQty] = useState(1);
-  return (
-    <article
-      className={`pl-product ${!product.available ? "unavailable" : ""}`}
-    >
-      <button
-        type="button"
-        className="pl-product-photo"
-        onClick={() => onOpen(product.id, qty)}
-        aria-label={`Personalizar ${product.name}`}
-      >
-        <img
-          loading="lazy"
-          width="226"
-          height="159"
-          src={product.image}
-          alt={product.name}
-        />
-        {!product.available && <span>Agotada</span>}
-      </button>
-      <div className="pl-product-body">
-        <button
-          type="button"
-          className="pl-product-title"
-          onClick={() => onOpen(product.id, qty)}
-        >
-          <h3>{product.name}</h3>
-          <strong>{money(product.price)}</strong>
-        </button>
-        {product.cheeseMode === "native" &&
-          product.dietClass === "vegan" &&
-          product.dietVerified && (
-            <small className="pl-vegan">
-              <Leaf size={13} /> VEGANA
-            </small>
-          )}
-        <p>{product.description}</p>
-        {product.canSwap && (
-          <small className="pl-cheese-hint">
-            Disponible con queso vegano +{money(surcharge)}
-          </small>
-        )}
-        <div className="pl-product-actions">
-          <Stepper name={product.name} quantity={qty} onChange={setQty} />
-          <button
-            type="button"
-            className="pl-add"
-            disabled={!product.available}
-            onClick={() => onOpen(product.id, qty)}
-            aria-label={`Agregar ${product.name}`}
-          >
-            Agregar <span>+</span>
-          </button>
-        </div>
-        <small className={`pl-stock ${product.available ? "is-in" : ""}`}>
-          <i />
-          {product.available ? "Disponible" : "Agotada"}
-        </small>
-      </div>
-      <button
-        type="button"
-        className="pl-row-open"
-        aria-label={`Ver opciones de ${product.name}`}
-        onClick={() => onOpen(product.id, qty)}
-      >
-        <ChevronRight size={18} />
-      </button>
-    </article>
   );
 }
 
@@ -377,7 +298,7 @@ export function Storefront({
         {products.length ? (
           <div className="pl-grid">
             {products.map((product) => (
-              <Card
+              <ProductCard
                 key={product.id}
                 product={product}
                 surcharge={menu.settings.veganSurcharge ?? 0}

@@ -1,4 +1,6 @@
-import { storefrontChannels } from "../sales-channels";
+import { queueDirectLabels, queueExternalPos } from "./label-jobs";
+import { checkTakingPayments, gateway, simulator } from "../integrations/mp-config";
+import { platformIds, platformNames, storefrontChannels } from "../sales-channels";
 import { discountAmount } from "../price";
 import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
@@ -53,7 +55,7 @@ const orderInput = z
       .string()
       .email()
       .max(254)
-      .transform((v) => v.toLowerCase()),
+      .transform((v) => v.toLowerCase()).optional(),
     mode: z.enum(["pickup", "delivery"]),
     address: txt(350).optional(),
     postcode: txt(12).optional(),
@@ -63,7 +65,7 @@ const orderInput = z
     promoCode: txt(40).optional(),
   })
   .strict();
-const fields = `id,token,number,total,subtotal,fee,discount,expires_at as "expiresAt",status`;
+const fields = `checkout_flow as flow,id,token,number,total,subtotal,fee,discount,expires_at as "expiresAt",status`;
 const project = (d: DB, idValue: string) =>
   d
     .query<CheckoutResult>(`select ${fields} from orders where id=$1`, [
@@ -89,7 +91,17 @@ export async function tracking(token: string) {
     await (
       await db()
     ).query<Tracking>(
-      `select number,case when status='pending' and expires_at<=now() then 'cancelled' else status end as status,mode,payment_status as "paymentStatus",updated_at as "updatedAt" from orders where token=$1`,
+      `select number,checkout_flow as flow,estimated_at as "estimatedAt",case when status='pending' and expires_at<=now() then 'cancelled' else status end as status,mode,
+      case when status='pending' and expires_at<=now() and payment_status='pending' then 'expired' else payment_status end as "paymentStatus",
+      updated_at as "updatedAt",address,
+      coalesce((select amount from payments where id=o.settled_payment_id and order_id=o.id and currency='MXN'),0) paid,
+      coalesce((select refunded from payments where id=o.settled_payment_id and order_id=o.id),0) refunded,
+      (select jsonb_agg(jsonb_build_object('name',name,'quantity',quantity,'cheese',cheese,'note',note) order by id) from order_items where order_id=o.id) products,
+      (select payment_id from mp_attempts where order_id=o.id) as "paymentId",
+      (select challenge from mp_attempts where order_id=o.id and o.payment_status in ('pending','processing')) challenge,
+      exists(select 1 from mp_attempts where order_id=o.id) attempt,
+      (select max(u.ends_at) from order_item_units u join order_items i on i.id=u.item_id where i.order_id=o.id having bool_and(u.status in ('baking','ready')) and bool_or(u.status='baking')) eta
+      from orders o where token=$1`,
       [token],
     ),
   );
@@ -100,9 +112,14 @@ export async function getMenu() {
   const catalog = await products(d, true, s.limitDough);
   return {
     commercial: storefrontChannels(
-      await d.query<{ id: string; presentation: object; productPrices: Record<string,number> }>(
+      await d.query<{
+        id: string;
+        presentation: object;
+        productPrices: Record<string, number>;
+      }>(
         'select id,presentation,product_prices as "productPrices" from sales_channels',
-      ), catalog,
+      ),
+      catalog,
     ),
     settings: publicSettings(s),
     products: catalog,
@@ -112,7 +129,7 @@ export async function getMenu() {
 }
 export async function expire(d: DB) {
   const expired = await d.query<{ id: string }>(
-    `update orders set status='cancelled',payment_status='expired',updated_at=now() where status='pending' and expires_at<=now() returning id`,
+    `update orders set status='cancelled',payment_status=case when payment_status in ('processing','disputed','rejected','cancelled') then payment_status else 'expired' end,updated_at=now() where status='pending' and expires_at<=now() returning id`,
   );
   if (expired.length) {
     await d.query(
@@ -128,6 +145,207 @@ export async function expireReservations() {
     await lock(d);
     return expire(d);
   });
+}
+export async function quote(
+  d: DB,
+  v: Pick<z.infer<typeof orderInput>, "items" | "mode" | "address" | "postcode" | "zoneId" | "promoCode" | "expectedTotal">,
+  excludeOrder: string | null = null,
+  source: "store" | "whatsapp" | "marketplace" | "pos" = "store",
+) {
+  const web = source === "store";
+  if (web || source === "whatsapp") await checkTakingPayments(d);
+  const s = await settings(d);
+  if (web) requireState(s.directEnabled ?? simulator(), "El canal de pedidos directos está cerrado.");
+  requireState(s.open, "La cocina está cerrada.");
+  if (source !== "pos") requireState(s[v.mode], "La modalidad de entrega está desactivada.");
+  const quantity = v.items.reduce((sum, x) => sum + x.quantity, 0);
+  requireState(quantity <= 50, "El pedido supera el máximo de 50 pizzas.", 422);
+  const busy = await d.query<{ n: number }>(
+    `select coalesce(sum(i.quantity),0)::int n from order_items i join orders o on o.id=i.order_id where o.id is distinct from $1::uuid and o.status in ('pending','confirmed','preparing','baking')`,
+    [excludeOrder],
+  );
+  requireState(
+    busy[0].n + quantity <= s.maxActiveUnits,
+    "La cocina alcanzó su capacidad de pedidos.",
+  );
+  let fee = 0;
+  if (v.mode === "delivery" && source !== "marketplace") {
+    requireState(
+      v.address && v.postcode && v.zoneId,
+      "Completa la dirección y la zona.",
+      422,
+    );
+    const zone = (await zones(d)).find(
+      (z) =>
+        z.id === v.zoneId && z.enabled && z.postcodes.includes(v.postcode!),
+    );
+    requireState(zone, "Este código postal no está cubierto.");
+    fee = zone.fee;
+  }
+  const catalog = await products(d, false, s.limitDough),
+    costs = await recipes(d);
+  const lines = v.items.map((x) => {
+    const p = catalog.find((p) => p.id === x.productId);
+    requireState(
+      p && p.available && !p.archived,
+      "Una pizza ya no está disponible.",
+    );
+    requireState(
+      x.removed.every((i) => p.removable.includes(i)) &&
+        new Set(x.removed).size === x.removed.length,
+      "Personalización no permitida.",
+      422,
+    );
+    if (x.cheese) {
+      requireState(
+        p.canSwap &&
+          !x.removed.some((label) => p.cheeseLabels?.includes(label)),
+        "La sustitución de queso no es compatible con esta pizza.",
+        422,
+      );
+      requireState(
+        Number.isSafeInteger(s.veganSurcharge),
+        "Falta configurar el suplemento de queso.",
+      );
+    }
+    requireState(p.stockPortions?.standard.length, "Esta pizza no tiene una receta de inventario.");
+    const supplement = x.cheese ? s.veganSurcharge! : 0;
+    return { x, p, supplement, c: costs.find((r) => r.productId === p.id) };
+  });
+  const subtotal = lines.reduce(
+    (sum, { x, p, supplement }) => sum + x.quantity * (p.price + supplement),
+    0,
+  );
+  let discount = 0;
+  if (v.promoCode?.trim()) {
+    const promo = (await promotions(d)).find(
+      (p) => p.enabled && (!p.webOnly || web) && p.code === v.promoCode!.trim().toUpperCase(),
+    );
+    requireState(promo, "La promoción ya no está disponible.");
+    discount = discountAmount(subtotal, promo.percent);
+  }
+  if (web) requireState(subtotal - discount >= (s.minimumWeb ?? 0), "No se alcanza el pedido mínimo después del descuento.");
+  const total = subtotal + fee - discount;
+  requireState(
+    v.expectedTotal === undefined || v.expectedTotal === total,
+    "El total cambió. Revisa tu carrito antes de pagar.",
+  );
+  requireState(total > 0, "El total debe ser mayor que cero.", 422);
+  return { s, quantity, fee, lines, subtotal, discount, total };
+}
+async function reserveStock(
+  d: DB,
+  orderId: string,
+  quantity: number,
+  s: Settings,
+) {
+  // Dough flour was charged to the batch when it was mixed.
+  const needs = await d.query<{ id: string; need: string; enough: boolean }>(
+    `select ri.ingredient_id as id,sum(ri.base_quantity*i.quantity) as need,sum(ri.base_quantity*i.quantity)<=s.free as enough from order_items i cross join lateral pl_line_recipe(i.product_id,i.removed,i.cheese is not distinct from 'swap') ri join (${stockSQL}) s on s.id=ri.ingredient_id where i.order_id=$1 and (not $2::boolean or ri.category<>'masa') group by ri.ingredient_id,s.free`,
+    [orderId, s.limitDough],
+  );
+  for (const n of needs) {
+    requireState(n.enough, "No hay insumos suficientes para este carrito.");
+    await d.query(
+      "insert into inventory_reservations(order_id,ingredient_id,quantity,status) values($1,$2,$3,'held')",
+      [orderId, n.id, n.need],
+    );
+  }
+  if (s.limitDough) {
+    let remaining = quantity;
+    const batches = await d.query<{ id: string; free: string }>(
+      `select id,free from (${doughSQL}) b where free>=1 order by expires_at,id`,
+    );
+    for (const b of batches) {
+      const take = Math.min(remaining, Number(b.free));
+      await d.query(
+        "insert into inventory_reservations(order_id,batch_id,quantity,status) values($1,$2,$3,'held')",
+        [orderId, b.id, take],
+      );
+      remaining -= take;
+      if (!remaining) break;
+    }
+    requireState(remaining === 0, "Ya no quedan suficientes bolas de masa.");
+  }
+}
+// Se ejecuta bajo el mismo bloqueo de comercio que checkout y los cambios del ERP.
+export async function renewPaymentReservation(d: DB, orderId: string) {
+  const [o] = await d.query<
+    CheckoutInput & {
+      channel: string;
+      total: number;
+      subtotal: number;
+      discount: number;
+      fee: number;
+    }
+  >(
+    `select channel,mode,address,postcode,zone_id as "zoneId",promo_code as "promoCode",total,subtotal,discount,fee
+     from orders where id=$1 and status='pending' and expires_at>clock_timestamp()`,
+    [orderId],
+  );
+  requireState(o, "La reserva venció o ya fue procesada.");
+  const items = await d.query<
+    CheckoutInput["items"][number] & { unitPrice: number }
+  >(
+    `select product_id as "productId",quantity,removed,note,case when cheese='swap' then 'vegan' end as cheese,
+      unit_price as "unitPrice" from order_items where order_id=$1 order by id`,
+    [orderId],
+  );
+  const q = await quote(
+    d,
+    { ...o, items, expectedTotal: o.total } as z.infer<typeof orderInput>,
+    orderId, o.channel === "store" ? "store" : "whatsapp",
+  );
+  requireState(
+    q.fee === o.fee &&
+      q.subtotal === o.subtotal &&
+      q.discount === o.discount &&
+      q.lines.every(
+        ({ p, supplement }, i) => p.price + supplement === items[i].unitPrice,
+      ),
+    "Cambió el desglose del pedido. Vuelve al carrito.",
+  );
+  await d.query(
+    "delete from inventory_reservations where order_id=$1 and status='held'",
+    [orderId],
+  );
+  await reserveStock(d, orderId, q.quantity, q.s);
+}
+export async function writeOrderItems(
+  d: DB, orderId: string, { lines, quantity, s }: Pick<Awaited<ReturnType<typeof quote>>, "lines" | "quantity" | "s">,
+  prices?: number[],
+) {
+  for (const [index, { x, p, c, supplement }] of lines.entries()) {
+    const adjusted = (
+      await d.query<{ cost: number | null; partial: number }>(
+        `select case when $3::boolean and count(*)=count(i.unit_cost) then coalesce(round(sum(ri.base_quantity*i.unit_cost)),0)::int end cost, coalesce(round(sum(ri.base_quantity*i.unit_cost)),0)::int partial
+    from pl_line_recipe($1,$2::text[],$4) ri join ingredients i on i.id=ri.ingredient_id`,
+        [p.id, arr(x.removed), c?.cost != null, !!x.cheese],
+      )
+    )[0];
+    const row = await d.query<{ id: string }>(
+      `insert into order_items(order_id,product_id,name,image,unit_price,unit_cost,partial_cost,quantity,removed,note,cheese,cheese_supplement) values($1,$2,$3,$4,$5,$6,$7,$8,$9::text[],$10,$11,$12) returning id`,
+      [
+        orderId,
+        p.id,
+        p.name,
+        p.image,
+        prices?.[index] ?? (p.price + supplement),
+        adjusted.cost,
+        adjusted.partial,
+        x.quantity,
+        arr(x.removed),
+        x.note,
+        x.cheese ? "swap" : p.cheeseMode === "native" ? "native" : null,
+        supplement,
+      ],
+    );
+    await d.query(
+      "insert into order_item_units(item_id,ordinal) select $1,generate_series(1,$2::integer)",
+      [row[0].id, x.quantity],
+    );
+  }
+  await reserveStock(d, orderId, quantity, s);
 }
 export async function checkout(
   raw: CheckoutInput,
@@ -165,87 +383,14 @@ export async function checkout(
       const { hash: _, ...res } = existing;
       return res;
     }
-    const s = await settings(d);
-    requireState(s.open, "La cocina está cerrada.");
-    requireState(s[v.mode], "La modalidad de entrega está desactivada.");
-    const quantity = v.items.reduce((sum, x) => sum + x.quantity, 0);
-    requireState(
-      quantity <= 50,
-      "El pedido supera el máximo de 50 pizzas.",
-      422,
+    const { s, quantity, fee, lines, subtotal, discount, total } = await quote(
+      d,
+      v, null, channel,
     );
-    const busy = await d.query<{ n: number }>(
-      `select coalesce(sum(i.quantity),0)::int n from order_items i join orders o on o.id=i.order_id where o.status in ('pending','confirmed','preparing','baking')`,
-    );
-    requireState(
-      busy[0].n + quantity <= s.maxActiveUnits,
-      "La cocina alcanzó su capacidad de pedidos.",
-    );
-    let fee = 0;
-    if (v.mode === "delivery") {
-      requireState(
-        v.address && v.postcode && v.zoneId,
-        "Completa la dirección y la zona.",
-        422,
-      );
-      const zone = (await zones(d)).find(
-        (z) =>
-          z.id === v.zoneId && z.enabled && z.postcodes.includes(v.postcode!),
-      );
-      requireState(zone, "Este código postal no está cubierto.");
-      fee = zone.fee;
-    }
-    const catalog = await products(d),
-      costs = await recipes(d);
-    const lines = v.items.map((x) => {
-      const p = catalog.find((p) => p.id === x.productId);
-      requireState(
-        p && p.available && !p.archived,
-        "Una pizza ya no está disponible.",
-      );
-      requireState(
-        x.removed.every((i) => p.removable.includes(i)) &&
-          new Set(x.removed).size === x.removed.length,
-        "Personalización no permitida.",
-        422,
-      );
-      if (x.cheese) {
-        requireState(
-          p.canSwap &&
-            !x.removed.some((label) => p.cheeseLabels?.includes(label)),
-          "La sustitución de queso no es compatible con esta pizza.",
-          422,
-        );
-        requireState(
-          Number.isSafeInteger(s.veganSurcharge),
-          "Falta configurar el suplemento de queso.",
-        );
-      }
-      const supplement = x.cheese ? s.veganSurcharge! : 0;
-      return { x, p, supplement, c: costs.find((r) => r.productId === p.id) };
-    });
-    const subtotal = lines.reduce(
-      (sum, { x, p, supplement }) => sum + x.quantity * (p.price + supplement),
-      0,
-    );
-    let discount = 0;
-    if (v.promoCode?.trim()) {
-      const promo = (await promotions(d)).find(
-        (p) => p.enabled && p.code === v.promoCode!.trim().toUpperCase(),
-      );
-      requireState(promo, "La promoción ya no está disponible.");
-      discount = discountAmount(subtotal, promo.percent);
-    }
-    const total = subtotal + fee - discount;
-    requireState(
-      v.expectedTotal === undefined || v.expectedTotal === total,
-      "El total cambió. Revisa tu carrito antes de pagar.",
-    );
-    requireState(total > 0, "El total debe ser mayor que cero.", 422);
     const created = (
       await d.query<CheckoutResult>(
-        `insert into orders(token,request_key,request_hash,status,mode,customer_name,phone,email,address,postcode,delivery_references,notes,subtotal,fee,discount,total,channel,expires_at)
-    values($1,$2,$3,'pending',$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,now()+interval '15 minutes') returning ${fields}`,
+        `insert into orders(token,request_key,request_hash,status,mode,customer_name,phone,email,address,postcode,delivery_references,notes,subtotal,fee,discount,total,channel,payment_gateway,zone_id,promo_code,expires_at,checkout_flow,estimated_at)
+    values($1,$2,$3,'pending',$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,now()+interval '15 minutes',$20,now()+$21::int*interval '1 minute') returning ${fields}`,
         [
           randomBytes(32).toString("base64url"),
           key,
@@ -253,7 +398,7 @@ export async function checkout(
           v.mode,
           v.name,
           v.phone,
-          v.email,
+          v.email ?? "",
           v.address ?? "",
           v.postcode ?? "",
           v.references ?? "",
@@ -263,72 +408,15 @@ export async function checkout(
           discount,
           total,
           channel,
+          gateway(),
+          v.zoneId ?? null,
+          v.promoCode ?? null,
+          channel === "store" && process.env.MP_CHECKOUT_FLOW !== "bricks" ? "pro" : "bricks",
+          (v.mode === "pickup" ? s.pickupMinutes : s.deliveryMinutes) || null,
         ],
       )
     )[0];
-    for (const { x, p, c, supplement } of lines) {
-      const adjusted = (
-        await d.query<{ cost: number | null; partial: number }>(
-          `select case when $3::boolean and count(*)=count(i.unit_cost) then coalesce(round(sum(ri.base_quantity*i.unit_cost)),0)::int end cost, coalesce(round(sum(ri.base_quantity*i.unit_cost)),0)::int partial
-      from pl_line_recipe($1,$2::text[],$4) ri join ingredients i on i.id=ri.ingredient_id`,
-          [p.id, arr(x.removed), c?.cost != null, !!x.cheese],
-        )
-      )[0];
-      const row = await d.query<{ id: string }>(
-        `insert into order_items(order_id,product_id,name,image,unit_price,unit_cost,partial_cost,quantity,removed,note,cheese,cheese_supplement) values($1,$2,$3,$4,$5,$6,$7,$8,$9::text[],$10,$11,$12) returning id`,
-        [
-          created.id,
-          p.id,
-          p.name,
-          p.image,
-          p.price + supplement,
-          adjusted.cost,
-          adjusted.partial,
-          x.quantity,
-          arr(x.removed),
-          x.note,
-          x.cheese ? "swap" : p.cheeseMode === "native" ? "native" : null,
-          supplement,
-        ],
-      );
-      await d.query(
-        "insert into order_item_units(item_id,ordinal) select $1,generate_series(1,$2::integer)",
-        [row[0].id, x.quantity],
-      );
-    }
-    // Dough flour was charged to the batch when it was mixed.
-    const out = await d.query(
-      `select 1 from order_items i join product_ingredient_labels l on l.product_id=i.product_id join (${stockSQL}) s on s.id=l.ingredient_id where i.order_id=$1 and l.label=any((select p.ingredients from products p where p.id=i.product_id)::text[]) and not(l.label=any(i.removed)) and (i.cheese is distinct from 'swap' or l.ingredient_id is distinct from (select id from ingredients where cheese_role='base')) and s.free<=0 limit 1`,
-      [created.id],
-    );
-    requireState(!out.length, "Un ingrediente de tu pizza está agotado.");
-    const needs = await d.query<{ id: string; need: string; enough: boolean }>(
-      `select ri.ingredient_id as id,sum(ri.base_quantity*i.quantity) as need,sum(ri.base_quantity*i.quantity)<=s.free as enough from order_items i cross join lateral pl_line_recipe(i.product_id,i.removed,i.cheese is not distinct from 'swap') ri join (${stockSQL}) s on s.id=ri.ingredient_id where i.order_id=$1 and (not $2::boolean or ri.category<>'masa') group by ri.ingredient_id,s.free`,
-      [created.id, s.limitDough],
-    );
-    for (const n of needs) {
-      requireState(n.enough, "No hay insumos suficientes para este carrito.");
-      await d.query(
-        "insert into inventory_reservations(order_id,ingredient_id,quantity,status) values($1,$2,$3,'held')",
-        [created.id, n.id, n.need],
-      );
-    }
-    if (s.limitDough) {
-      let remaining = quantity;
-      const batches = await d.query<{ id: string; free: string }>(
-        `select id,free from (${doughSQL}) b where free>=1 order by expires_at,id`,
-      );
-      for (const b of batches) {
-        const take = Math.min(remaining, Number(b.free));
-        await d.query(
-          "insert into inventory_reservations(order_id,batch_id,quantity,status) values($1,$2,$3,'held')",
-          [created.id, b.id, take],
-        );
-        remaining -= take;
-        if (!remaining) break;
-      }
-      requireState(remaining === 0, "Ya no quedan suficientes bolas de masa.");
-    }
+    await writeOrderItems(d, created.id, { lines, quantity, s });
     await signal(d, "public", "staff");
     return created;
   });
@@ -356,6 +444,7 @@ export async function orderNotify(
     )
   )[0];
   const { email, ...payload } = r;
+  if (!internal && !email) return;
   await notify(d, s, {
     key: [type, orderId, suffix].join("/"),
     type,
@@ -376,13 +465,54 @@ const eventSchema = z.object({
     "cancelled",
     "refunded",
     "charged_back",
+    "processing",
+    "disputed",
   ]),
   amount: money,
   currency: z.string().length(3),
   refunded: money.optional(),
   fee: money.optional(),
+  net: z.number().int().optional(),
+  taxes: money.optional(),
+  method: clean(80).optional(),
+  creditedAt: ts.optional(),
+  providerCreatedAt: ts.optional(),
+  environment: z.enum(["test", "production"]).optional(),
+  challenge: z
+    .object({ externalResourceURL: z.url(), creq: z.string() })
+    .optional(),
   updatedAt: ts,
 });
+export async function consumeReservations(d: DB, orderId: string, reason: string) {
+  await d.query(
+    "update ingredients i set stock=stock-r.quantity from inventory_reservations r where r.ingredient_id=i.id and r.order_id=$1 and r.status='held'",
+    [orderId],
+  );
+  await d.query(
+    "update dough_batches b set remaining=remaining-r.quantity::int from inventory_reservations r where r.batch_id=b.id and r.order_id=$1 and r.status='held'",
+    [orderId],
+  );
+  await d.query(
+    `insert into inventory_movements(ingredient_id,batch_id,quantity,type,reason,order_id,reservation_id) select ingredient_id,batch_id,-quantity,'consumption',$2,order_id,id from inventory_reservations where order_id=$1 and status='held' on conflict(reservation_id) do nothing`,
+    [orderId, reason],
+  );
+  await d.query(
+    "update inventory_reservations set status='consumed' where order_id=$1 and status='held'",
+    [orderId],
+  );
+}
+async function recordOrderSale(d: DB, orderId: string, refunded: number, fee: number | null, saleDate?: string | Date) {
+  await d.query(
+    `insert into finance_sales(order_id,date,channel,gross,discount,refund,fee,cost,units,product_sales)
+     select o.id,coalesce(o.paid_at,$4::timestamptz),coalesce(o.external_platform,o.channel),o.subtotal+o.fee+o.pos_surcharge,o.discount,$2,$3,
+       case when count(i.id)=count(i.unit_cost) then sum(i.quantity*i.unit_cost)::integer end,
+       sum(i.quantity)::integer,jsonb_agg(jsonb_build_object('name',i.name,'quantity',i.quantity,'amount',i.quantity*i.unit_price))
+     from orders o join order_items i on i.order_id=o.id where o.id=$1 group by o.id
+     on conflict(order_id) do nothing`,
+    [orderId, refunded, fee, saleDate ?? null],
+  );
+}
+
 export async function applyPayment(raw: PaymentUpdate) {
   const v = eventSchema.parse(raw);
   requireState((v.refunded ?? 0) <= v.amount, "Reembolso inválido.", 422);
@@ -396,13 +526,36 @@ export async function applyPayment(raw: PaymentUpdate) {
         status: string;
         paid_at: Date | null;
         payment_status: string;
+        checkout_flow: string;
         settled_payment_id: string | null;
+        payment_gateway: string;
       }>(
-        `select id,total,status,paid_at,payment_status,settled_payment_id from orders where id=$1 for update`,
+        `select id,total,status,paid_at,payment_status,checkout_flow,settled_payment_id,payment_gateway from orders where id=$1 for update`,
         [v.orderId],
       ),
     );
     requireState(o, "Pedido desconocido.", 404);
+    requireState(o.payment_gateway !== "manual", "El cobro de mostrador se registró manualmente.", 422);
+    if (v.environment && o.payment_gateway !== "legacy") {
+      requireState(
+        o.payment_gateway === v.environment,
+        "El entorno del pedido no coincide.",
+        422,
+      );
+    }
+    const hosted = !!v.environment && o.checkout_flow === "pro";
+    let differentAttempt = false;
+    let previousAttemptStatus: string | null = null;
+    if (v.environment && o.payment_gateway !== "legacy") {
+      const [attempt] = await d.query<{ payment_id: string | null; status: string | null }>(
+        "select a.payment_id,(select p.status from payments p where p.id=a.payment_id) status from mp_attempts a where a.order_id=$1 for update",
+        [o.id],
+      );
+      requireState(attempt, "Falta el intento de pago de este pedido.", 422);
+      previousAttemptStatus = attempt.status;
+      differentAttempt =
+        attempt.payment_id !== null && attempt.payment_id !== v.paymentId;
+    }
     const seen = await d.query(
       "insert into payment_events(id,payment_id,order_id,status) values($1,$2,$3,$4) on conflict do nothing returning id",
       [v.eventId, v.paymentId, o.id, v.status],
@@ -429,8 +582,8 @@ export async function applyPayment(raw: PaymentUpdate) {
         new Date(previous.updated_at) > new Date(v.updatedAt) ||
         (["refunded", "charged_back"].includes(previous.status) &&
           !["refunded", "charged_back"].includes(v.status)) ||
-        (previous.status === "approved" &&
-          ["pending", "rejected", "cancelled"].includes(v.status))
+        (["approved", "disputed"].includes(previous.status) &&
+          ["pending", "processing", "rejected", "cancelled"].includes(v.status))
       )
         return { status: o.status, stale: true };
     }
@@ -454,6 +607,45 @@ export async function applyPayment(raw: PaymentUpdate) {
         v.updatedAt,
       ],
     );
+    await d.query(
+      `update payments set method=coalesce($2,method),net=coalesce($3,net),taxes=coalesce($4,taxes),
+      credited_at=coalesce($5,credited_at),provider_created_at=coalesce($6,provider_created_at) where id=$1`,
+      [
+        v.paymentId,
+        v.method ?? null,
+        v.net ?? null,
+        v.taxes ?? null,
+        v.creditedAt ?? null,
+        v.providerCreatedAt ?? null,
+      ],
+    );
+    if (hosted && differentAttempt && !o.paid_at && ["pending", "processing", "disputed"].includes(previousAttemptStatus || "") &&
+        ["rejected","cancelled"].includes(v.status)) return {status:o.status};
+    if (differentAttempt && (!hosted || !!o.settled_payment_id)) {
+      await orderNotify(
+        d,
+        s,
+        o.id,
+        "intervention",
+        "Segundo ID de Mercado Pago para el mismo pedido",
+        true,
+        v.paymentId,
+      );
+      await signal(d, "staff");
+      return { status: "review" };
+    }
+    if (v.environment) {
+      await d.query(
+        `update mp_attempts set payment_id=$2,checked_at=now(),error=null,
+        challenge=case when $3 in ('pending','processing') then coalesce($4::text::jsonb,challenge) end where order_id=$1`,
+        [
+          o.id,
+          v.paymentId,
+          v.status,
+          v.challenge ? JSON.stringify(v.challenge) : null,
+        ],
+      );
+    }
     if (
       v.amount !== o.total ||
       v.currency !== "MXN" ||
@@ -506,30 +698,13 @@ export async function applyPayment(raw: PaymentUpdate) {
           await signal(d, "staff", "public");
           return { status: "review" };
         }
+        await consumeReservations(d, o.id, "Pedido pagado");
         await d.query(
-          "update ingredients i set stock=stock-r.quantity from inventory_reservations r where r.ingredient_id=i.id and r.order_id=$1 and r.status='held'",
-          [o.id],
-        );
-        await d.query(
-          "update dough_batches b set remaining=remaining-r.quantity::int from inventory_reservations r where r.batch_id=b.id and r.order_id=$1 and r.status='held'",
-          [o.id],
-        );
-        await d.query(
-          `insert into inventory_movements(ingredient_id,batch_id,quantity,type,reason,order_id,reservation_id) select ingredient_id,batch_id,-quantity,'consumption','Pedido pagado',order_id,id from inventory_reservations where order_id=$1 and status='held' on conflict(reservation_id) do nothing`,
-          [o.id],
-        );
-        await d.query(
-          "update inventory_reservations set status='consumed' where order_id=$1 and status='held'",
-          [o.id],
-        );
-        await d.query(
-          "update orders set status='confirmed',payment_status='approved',settled_payment_id=$2,paid_at=now(),updated_at=now() where id=$1",
+          "update orders set status='confirmed',payment_status='approved',settled_payment_id=$2,paid_at=now(),estimated_at=now()+(estimated_at-created_at),updated_at=now() where id=$1",
           [o.id, v.paymentId],
         );
-        await d.query(
-          `insert into finance_sales(order_id,date,channel,gross,discount,refund,fee,cost,units,product_sales) select o.id,o.paid_at,o.channel,o.subtotal+o.fee,o.discount,$2,$3,case when count(i.id)=count(i.unit_cost) then sum(i.quantity*i.unit_cost)::integer end,sum(i.quantity)::integer,jsonb_agg(jsonb_build_object('name',i.name,'quantity',i.quantity,'amount',i.quantity*i.unit_price)) from orders o join order_items i on i.order_id=o.id where o.id=$1 group by o.id on conflict(order_id) do nothing`,
-          [o.id, refunded, v.fee ?? null],
-        );
+        await recordOrderSale(d, o.id, refunded, v.fee ?? null);
+        if (o.checkout_flow === "pro") await queueDirectLabels(d, o.id);
         await orderNotify(
           d,
           s,
@@ -559,22 +734,40 @@ export async function applyPayment(raw: PaymentUpdate) {
             payload: { detail: i.name },
           });
       }
+      await d.query("update orders set payment_status=$2 where id=$1", [
+        o.id,
+        refunded
+          ? refunded === v.amount
+            ? "refunded"
+            : "partial_refund"
+          : "approved",
+      ]);
       await d.query(
         "update finance_sales set refund=greatest(refund,$2),fee=coalesce($3,fee) where order_id=$1",
         [o.id, refunded, v.fee ?? null],
       );
-    } else if (v.status === "pending") {
+    } else if (v.status === "disputed") {
+      await d.query(
+        "update orders set payment_status='disputed',updated_at=now() where id=$1",
+        [o.id],
+      );
+    } else if (v.status === "pending" || v.status === "processing") {
       if (!o.paid_at && o.status === "pending")
         await d.query(
-          "update orders set payment_status='pending',updated_at=now() where id=$1",
-          [o.id],
+          "update orders set payment_status=$2,updated_at=now() where id=$1",
+          [o.id, v.status],
         );
+    } else if (hosted && o.status === "pending" && ["rejected","cancelled"].includes(v.status)) {
+      // Checkout Pro permite otro medio dentro de la misma preferencia hasta el vencimiento.
+      await d.query("update orders set payment_status=$2,updated_at=now() where id=$1", [o.id, v.status]);
     } else {
       await release(d, o.id);
+      if (o.checkout_flow === "pro") await d.query(
+        "update sandbox_label_jobs set state='cancelled' where order_id=$1 and state in ('queued','leased')", [o.id]);
       const terminal = ["refunded", "charged_back"].includes(v.status);
       // Cooked food is never put back into usable stock automatically.
       await d.query(
-        "update orders set status='cancelled',payment_status=$2,updated_at=now() where id=$1",
+        "update orders set status=case when status in ('picked_up','delivered') then status else 'cancelled' end,payment_status=$2,updated_at=now() where id=$1",
         [o.id, v.status],
       );
       await d.query(
@@ -607,4 +800,95 @@ async function release(d: DB, orderId: string) {
     "update inventory_reservations set status='released' where order_id=$1 and status='held'",
     [orderId],
   );
+}
+
+const posInput = z.object({
+  requestId: id,
+  items: orderInput.shape.items,
+  name: txt(100).default(""),
+  expectedSubtotal: money,
+  collected: money,
+  confirmedFee: money.optional(),
+  percentBasisPoints: z.number().int().min(0).max(10000).optional(),
+  method: z.enum(["cash", "transfer", "card", "mercadopago", "platform_external"]),
+  external: z.object({
+    platform: z.enum(platformIds),
+    folio: z.string().trim().regex(/^[a-z0-9][a-z0-9_-]{0,79}$/i).transform(value => value.toUpperCase()),
+    gross: money,
+    commission: money.optional(),
+  }).strict().optional(),
+}).strict();
+
+// mutate ya comprobó el rol y adquirió el bloqueo de comercio en esta transacción.
+export async function createPosSale(d: DB, raw: unknown, actor: string, canEditIncome: boolean) {
+  const v = posInput.parse(raw);
+  const source = v.external;
+  requireState((v.method === "platform_external") === Boolean(source), "Revisa el origen y el método de liquidación.", 422);
+  if (source) {
+    requireState(v.confirmedFee === undefined && v.percentBasisPoints === undefined && v.collected === v.expectedSubtotal,
+      "Usa el importe bruto y la comisión de la plataforma.", 422);
+    requireState(source.commission === undefined || canEditIncome, "Solo ADMIN puede indicar la comisión de la plataforma.", 403);
+    requireState(source.commission === undefined || source.commission <= source.gross,
+      "La comisión no puede superar el importe bruto.", 422);
+  }
+  requireState(v.confirmedFee === undefined || (v.method !== "cash" && v.confirmedFee <= v.collected),
+    "Revisa la comisión confirmada para este cobro.", 422);
+  requireState(canEditIncome || (v.collected === v.expectedSubtotal && v.percentBasisPoints === undefined),
+    "Solo ADMIN puede modificar el importe.", 403);
+  const key = "pos/" + v.requestId;
+  const hash = createHash("sha256").update(JSON.stringify(v)).digest("hex");
+  const [previous] = await d.query<{id: string; number: number; hash: string}>(
+    "select id,number,request_hash as hash from orders where request_key=$1", [key],
+  );
+  if (previous) {
+    requireState(previous.hash === hash, "Esta cuenta ya se cobró con otros datos.");
+    return { ok: true, id: previous.id, number: previous.number };
+  }
+  if (source) {
+    const [duplicate] = await d.query<{ number: number }>(
+      "select number from orders where external_platform=$1 and external_folio=$2", [source.platform, source.folio]);
+    if (duplicate) requireState(false, `El folio ${source.folio} ya está registrado en ${platformNames[source.platform]} (pedido #${duplicate.number}).`);
+  }
+  const q = await quote(d, { items: v.items, mode: "pickup", expectedTotal: v.expectedSubtotal }, null, "pos");
+  if (v.percentBasisPoints !== undefined)
+    requireState(v.collected === q.subtotal - discountAmount(q.subtotal, v.percentBasisPoints / 100),
+      "El descuento no corresponde al porcentaje indicado.", 422);
+  const discount = source ? 0 : Math.max(0, q.subtotal - v.collected);
+  const surcharge = source ? 0 : Math.max(0, v.collected - q.subtotal);
+  const total = source?.gross ?? v.collected;
+  const origin = source ? platformNames[source.platform] : "Venta directa";
+  const [order] = await d.query<{ id: string; number: number; createdAt: Date }>(
+    `insert into orders(token,request_key,request_hash,status,payment_status,mode,customer_name,phone,email,
+      address,postcode,delivery_references,notes,subtotal,fee,discount,pos_surcharge,total,channel,payment_gateway,pos_operator,
+      paid_at,expires_at,external_platform,external_folio)
+     values($1,$2,$3,'preparing',$10,'pickup',$4,'','','','','','',$5,0,$6,$7,$8,'pos','manual',$9,
+       case when $11::text is null then now() end,now(),$11,$12)
+     returning id,number,created_at as "createdAt"`,
+    [randomBytes(32).toString("base64url"), key, hash, v.name || (source ? origin : "Mostrador"),
+      source?.gross ?? q.subtotal, discount, surcharge, total, actor,
+      source ? "external_pending_settlement" : "manual", source?.platform ?? null, source?.folio ?? null],
+  );
+  await writeOrderItems(d, order.id, q);
+  await consumeReservations(d, order.id, origin);
+  await d.query(
+    `update order_item_units u set started_at=now(), ends_at=now()+interval '9 minutes'
+     from order_items i where u.item_id=i.id and i.order_id=$1`, [order.id],
+  );
+  if (source) {
+    await recordOrderSale(d, order.id, 0, source.commission ?? null, order.createdAt);
+  } else {
+    const paymentId = "pos/" + order.id;
+    const fee = v.method === "cash" ? 0 : v.confirmedFee ?? null;
+    await d.query(
+      "insert into payments(id,order_id,amount,currency,status,method,fee,updated_at) values($1,$2,$3,'MXN','manual',$4,$5,now())",
+      [paymentId, order.id, v.collected, v.method, fee],
+    );
+    await d.query("update orders set settled_payment_id=$2 where id=$1", [order.id, paymentId]);
+    await recordOrderSale(d, order.id, 0, fee);
+  }
+  if (source) await queueExternalPos(d, order.id);
+  else await queueDirectLabels(d, order.id);
+  await d.query("insert into audit_logs(actor,action,entity) values($1,'pos.charge',$2)", [actor, order.id]);
+  await signal(d, "staff", "kitchen", "public");
+  return { ok: true, id: order.id, number: order.number };
 }
