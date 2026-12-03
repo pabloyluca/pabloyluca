@@ -44,6 +44,16 @@ test("POS externo registra el folio una vez y mantiene la venta fuera de caja", 
     [{channel: "RAPPI", folio: "PEDIDO-51"}]);
   assert.equal((await adminData()).dough[0].remaining, before.dough[0].remaining - 4);
 
+  const copy = { id, requestId: randomUUID() };
+  await assert.rejects(mutate("order.reprint", copy, "KITCHEN", actor), /reimpresión/);
+  await mutate("order.reprint", copy, "OWNER", actor);
+  await mutate("order.reprint", copy, "OWNER", actor);
+  assert.deepEqual(await d.query(
+    `select j.payload = original.payload as identical from sandbox_label_jobs j
+      join sandbox_label_jobs original on original.order_id=j.order_id and original.original
+      where j.order_id=$1 and not j.original`, [id]), [{identical:true}]);
+  assert.equal((await adminData()).dough[0].remaining, before.dough[0].remaining - 4);
+
   const edit = {id, previous: 4500, commission: 4000};
   await assert.rejects(mutate("pos.externalCommission", edit, "OWNER", actor), /Solo ADMIN/);
   await mutate("pos.externalCommission", edit, "ADMIN", actor);

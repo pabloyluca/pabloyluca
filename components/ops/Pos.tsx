@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { Pencil, Trash2 } from "lucide-react";
 import { posMethods, type AdminData, type CartLine, type PosMethod } from "@/lib/contracts";
 import { discountAmount } from "@/lib/price";
@@ -12,6 +13,7 @@ import { orderNo } from "./shared";
 import "@/styles/store.css";
 import "@/styles/pos.css";
 
+const LabelStudio = dynamic(() => import("./LabelStudio"));
 
 type Charge = {
   requestId: string; items: CartLine[]; method: PosMethod | "platform_external"; name: string;
@@ -22,6 +24,7 @@ const pesoValue = /^\d+(\.\d{1,2})?$/;
 const pendingKey = "pablo-luca.pos.pending.v1";
 
 export function Pos({ data, reload, canEditIncome }: { canEditIncome: boolean; data: AdminData; reload: () => Promise<boolean> }) {
+  const [studio, setStudio] = useState(false);
   const [lines, setLines] = useState<CartLine[]>([]);
   const [name, setName] = useState("");
   const [method, setMethod] = useState<PosMethod>("cash");
@@ -177,6 +180,7 @@ export function Pos({ data, reload, canEditIncome }: { canEditIncome: boolean; d
       </fieldset>
       <section id="pos-ticket" className="pos-ticket">
         <h2>Cuenta actual</h2>
+        <button className="pos-studio-open" type="button" onClick={() => setStudio(true)}>Editor de etiquetas</button>
         {receipt && <p role="status">{receipt}</p>}
         {(issue || cartIssue) && <p className="op-error" role="alert">{issue || cartIssue}</p>}
         <fieldset disabled={!ready || busy || !!pending}>
@@ -246,6 +250,7 @@ export function Pos({ data, reload, canEditIncome }: { canEditIncome: boolean; d
           onClick={() => void charge()}>{external ? (busy ? "Registrando pedido…" : pending ? "REINTENTAR EL MISMO PEDIDO" : "REGISTRAR Y ENVIAR A COCINA")
             : (busy ? "Registrando cobro…" : pending ? "REINTENTAR EL MISMO COBRO" : "COBRAR Y ENVIAR A COCINA")}</button>
       </section>
+      {studio && <LabelStudio close={() => setStudio(false)} />}
       {editor && editingProduct && <ProductEditor product={editingProduct} surcharge={data.settings.veganSurcharge ?? 0}
         stockIssue={line => check([...lines.filter((_, n) => n !== editor.index), line])}
         initial={editor.line} editing={editor.index !== undefined} onClose={() => setEditor(undefined)} onSave={line => {

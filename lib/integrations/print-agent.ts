@@ -4,7 +4,7 @@ import { catalogPosEnabled } from "@/lib/mode";
 import { db } from "@/lib/db";
 import { api, HttpError, json, rawBody } from "@/lib/http";
 const request = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("claim") }),
+  z.object({ action: z.literal("claim"), labelStudio: z.literal(true).optional() }),
   z.object({ action: z.literal("status"), id: z.uuid() }),
   z.object({
     action: z.literal("report"),
@@ -41,14 +41,14 @@ export function printHandler(liveWeb: boolean, afterClaim?: () => void) {
       if (liveWeb && catalogPosEnabled())
         await d.query("select set_config('pl.print_agent','production',true)");
       if (input.action === "claim") {
-        const [job] = await d.query(
+        const [job] = await d.query<{ id: string; payload: { channel: string } }>(
           `update sandbox_label_jobs set state='leased',lease_until=now()+interval '2 minutes'
-          where id=(select id from sandbox_label_jobs where payload->>'environment'=$1 and available_at<=now() and
+          where id=(select id from sandbox_label_jobs where payload->>'environment'=$1 and ($2 or payload->>'channel' is distinct from 'LABEL STUDIO') and available_at<=now() and
             (state='queued' or (state='leased' and lease_until<now())) order by created_at,box limit 1 for update skip locked)
           returning id,payload`,
-          [environment],
+          [environment, input.labelStudio === true],
         );
-        afterClaim?.();
+        if (job?.payload.channel !== "LABEL STUDIO") afterClaim?.();
         return json({ job: job ?? null });
       }
       if (input.action === "status") {

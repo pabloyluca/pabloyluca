@@ -50,30 +50,6 @@ export async function queueLabels(
   }
 }
 
-// Una caja por unidad de cocina. El índice único de originales también protege
-// los reintentos de webhooks y los reinicios del trabajador.
-export async function queueDirectLabels(d: DB, orderId: string) {
-  await d.query(
-    `
-    insert into sandbox_label_jobs(order_id,batch,original,box,payload)
-    select id,id,true,box,jsonb_build_object(
-      'channel',channel,'environment',environment,
-      'order',number,'external','#'||number,'date',paid_at,'box',box,'boxes',boxes,
-      'product',name,'vegan',cheese,'removed',removed,'note',note)
-    from (
-      select o.id,o.number,o.paid_at,i.name,i.cheese,i.removed,i.note,
-        case when o.channel='pos' then 'VENTA DIRECTA' else 'PEDIDO DIRECTO / WEB' end channel,
-        case when o.payment_gateway='production' or (o.channel='pos' and $2::boolean) then 'PRODUCCION' else 'SANDBOX' end environment,
-        row_number() over(order by i.id,u.ordinal)::int box,count(*) over()::int boxes
-      from orders o join order_items i on i.order_id=o.id join order_item_units u on u.item_id=i.id
-      where o.id=$1 and o.paid_at is not null and (
-        (o.channel='store' and o.checkout_flow='pro' and o.status='confirmed' and o.payment_status='approved')
-        or (o.channel='pos' and o.payment_status='manual'))
-    ) boxes on conflict do nothing`,
-    [orderId, process.env.COMMERCE_MODE === "live" || catalogPosEnabled()],
-  );
-}
-
 interface LabelRow {
   channel: string;
   environment: string;
@@ -115,7 +91,7 @@ async function enqueueOriginal(d: DB, orderId: string, rows: LabelRow[]) {
   );
 }
 
-export async function queueExternalPos(d: DB, orderId: string) {
+export async function queueDirectLabels(d: DB, orderId: string) {
   const rows = await d.query<LabelRow>(
     `select case o.external_platform when 'uber' then 'UBER EATS' when 'rappi' then 'RAPPI' when 'didi' then 'DIDI FOOD'
               else case when o.channel='pos' then 'VENTA DIRECTA' else 'PEDIDO DIRECTO / WEB' end end as channel,
@@ -123,7 +99,28 @@ export async function queueExternalPos(d: DB, orderId: string) {
                  then 'PRODUCCION' else 'SANDBOX' end as environment,
             o.number,coalesce(o.external_folio,'#'||o.number) as external,coalesce(o.paid_at,o.created_at) as date,
             i.name,i.quantity,i.cheese,i.removed,i.note
-     from orders o join order_items i on i.order_id=o.id where o.id=$1 and o.channel='pos' and o.external_platform is not null and o.payment_status='external_pending_settlement' order by i.id`,
+     from orders o join order_items i on i.order_id=o.id where o.id=$1 and (
+       (o.paid_at is not null and ((o.channel='store' and o.checkout_flow='pro' and o.status='confirmed' and o.payment_status='approved')
+         or (o.channel='pos' and o.payment_status='manual')))
+       or (o.channel='pos' and o.external_platform is not null and o.payment_status='external_pending_settlement')) order by i.id`,
     [orderId, process.env.COMMERCE_MODE === "live" || catalogPosEnabled()]);
   await enqueueOriginal(d, orderId, rows);
+}
+
+export async function reprintOrder(d: DB, orderId: string, requestId: string, allowPos: boolean) {
+  requireState(orderId !== requestId, "La reimpresión necesita su propia referencia.");
+  const eligible = await d.query(
+    `select j.box from sandbox_label_jobs j join orders o on o.id=j.order_id
+     where o.id=$1 and o.status<>'cancelled' and j.original and j.state<>'cancelled'
+       and ((o.channel='uber' and o.payment_gateway='uber-sandbox')
+         or (o.channel='store' and o.paid_at is not null and o.payment_status in ('approved','partial_refund'))
+         or (o.channel='pos' and $2::boolean and ((o.paid_at is not null and o.payment_status='manual')
+           or (o.external_platform is not null and o.payment_status='external_pending_settlement'))))`, [orderId, allowPos]);
+  requireState(eligible.length, "El pedido no tiene una etiqueta disponible para reimpresión.");
+  const inserted = await d.query(
+    `insert into sandbox_label_jobs(order_id,batch,original,box,payload)
+     select order_id,$2,false,box,payload from sandbox_label_jobs
+     where order_id=$1 and original and state<>'cancelled' on conflict do nothing returning id`,
+    [orderId, requestId]);
+  return inserted.length > 0;
 }

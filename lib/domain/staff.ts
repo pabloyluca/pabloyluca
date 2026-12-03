@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { queueLabels } from "./label-jobs";
+import { reprintOrder } from "./label-jobs";
 import { saveChannelPresentation } from "./channel-editor";
 import { discountAmount } from "../price";
 import { z } from "zod";
@@ -841,7 +841,7 @@ export async function mutate(
     requireState(role === "ADMIN", "Solo ADMIN puede editar el ingreso o la comisión.", 403);
   return (await db()).tx(async (d) => {
     if (isCatalogCMS()) {
-      const posOperation = catalogPosEnabled() && (action === "pos.charge" || action === "pos.income" || action === "pos.externalCommission" || (kitchenActions.has(action) && action !== "order.reprint"));
+      const posOperation = catalogPosEnabled() && (action === "pos.charge" || action === "pos.income" || action === "pos.externalCommission" || (kitchenActions.has(action) && (action !== "order.reprint" || role !== "KITCHEN")));
       requireState(role !== "KITCHEN" || posOperation, "Permisos insuficientes.", 403);
       const editable = inventoryActions.has(action) || action.startsWith("product.") || ["settings.save","channel.presentation","channel.save","zone.save","promotion.save","recipe.save","sauce.save"].includes(action);
       requireState(editable || posOperation,"Esta operación requiere habilitar la cocina.",409);
@@ -896,7 +896,7 @@ export async function mutate(
     let result: { id?: unknown } | undefined;
     if (action === "order.reprint") {
       const v=z.object({id,requestId:id}).parse(payload);
-      await queueLabels(d,v.id,v.requestId,false);
+      if (!await reprintOrder(d, v.id, v.requestId, role !== "KITCHEN")) return { ok: true, id: v.id };
       result={id:v.id};
     } else if (kitchenActions.has(action)) {
       const { id: key } = identifier.parse(payload);

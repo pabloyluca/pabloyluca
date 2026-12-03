@@ -11,6 +11,6 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function KitchenPage() {
-  await requirePageRole(["OWNER", "ADMIN", "KITCHEN"]);
-  return <Kitchen sandbox={isSandbox()} visualPreview={isVisualPreview()} />;
+  const user = await requirePageRole(["OWNER", "ADMIN", "KITCHEN"]);
+  return <Kitchen canReprintPos={user.role !== "KITCHEN"} sandbox={isSandbox()} visualPreview={isVisualPreview()} />;
 }

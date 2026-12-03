@@ -1,4 +1,4 @@
-import { queueDirectLabels, queueExternalPos } from "./label-jobs";
+import { queueDirectLabels } from "./label-jobs";
 import { checkTakingPayments, gateway, simulator } from "../integrations/mp-config";
 import { platformIds, platformNames, storefrontChannels } from "../sales-channels";
 import { discountAmount } from "../price";
@@ -886,8 +886,7 @@ export async function createPosSale(d: DB, raw: unknown, actor: string, canEditI
     await d.query("update orders set settled_payment_id=$2 where id=$1", [order.id, paymentId]);
     await recordOrderSale(d, order.id, 0, fee);
   }
-  if (source) await queueExternalPos(d, order.id);
-  else await queueDirectLabels(d, order.id);
+  await queueDirectLabels(d, order.id);
   await d.query("insert into audit_logs(actor,action,entity) values($1,'pos.charge',$2)", [actor, order.id]);
   await signal(d, "staff", "kitchen", "public");
   return { ok: true, id: order.id, number: order.number };
