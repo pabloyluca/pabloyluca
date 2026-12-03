@@ -337,18 +337,24 @@ test("rutas de entrega, promoción verificada, ventas de canal e idempotencia de
   );
   assert.ok(await checkRateLimit("test", 1, 60));
   assert.equal(await checkRateLimit("test", 1, 60), false);
+  const savedRecipe = (await adminData()).recipes.find(r => r.productId === product)!;
   await manage("recipe.save", {
     productId: product,
     complete: false,
     items: [],
   });
-  const seed = await readFile("supabase/seed.sql", "utf8");
-  await (await db()).query(seed);
-  assert.equal(
-    (await adminData()).recipes.find((r) => r.productId === product)?.items
-      .length,
-    0,
-  );
+  try {
+    const seed = await readFile("supabase/seed.sql", "utf8");
+    await (await db()).query(seed);
+    assert.equal(
+      (await adminData()).recipes.find((r) => r.productId === product)?.items
+        .length,
+      0,
+    );
+    await assert.rejects(checkout(base, randomUUID()), /receta/);
+  } finally {
+    await manage("recipe.save", savedRecipe);
+  }
 });
 test("dos compradores simultáneos reservan una sola última bola; ningún pago tardío la recupera", async () => {
   const d = await db();
