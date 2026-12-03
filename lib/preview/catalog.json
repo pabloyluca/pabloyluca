@@ -1,0 +1,1244 @@
+{
+  "admin": {
+    "purchases": [],
+    "settings": {
+      "open": false,
+      "hours": "",
+      "banner": "",
+      "pickup": true,
+      "delivery": false,
+      "homeTitle": "Pizza artesanal como en Italia",
+      "limitDough": true,
+      "ovenMinutes": 9,
+      "temperature": 250,
+      "businessName": "Pablo & Luca",
+      "ovenCapacity": 1,
+      "notifications": {},
+      "maxActiveUnits": 12,
+      "homeDescription": "Masa de fermentación lenta, ingredientes reales y el sabor que se comparte.",
+      "notificationEmail": "pabloyluca@proton.me",
+      "veganSurcharge": 1500
+    },
+    "products": [
+      {
+        "id": "00000000-0000-4000-8001-000000000001",
+        "name": "Margherita",
+        "description": "Tomate, mozzarella, albahaca fresca y aceite de oliva extra virgen.",
+        "price": 13900,
+        "image": "/media/catalogo-v21/margherita.webp",
+        "ingredients": [
+          "Tomate",
+          "Mozzarella",
+          "Albahaca fresca",
+          "Aceite de oliva extra virgen"
+        ],
+        "removable": [
+          "Tomate",
+          "Mozzarella",
+          "Albahaca fresca",
+          "Aceite de oliva extra virgen"
+        ],
+        "archived": false,
+        "position": 1,
+        "available": true,
+        "slug": null,
+        "category": "Pizzas artesanales",
+        "sizeCm": 30,
+        "cheeseMode": "swap",
+        "dietClass": "option",
+        "dietVerified": false,
+        "canSwap": true,
+        "cheeseLabels": [
+          "Mozzarella"
+        ],
+        "standardAvailable": true,
+        "veganAvailable": true
+      },
+      {
+        "id": "00000000-0000-4000-8001-000000000002",
+        "name": "Pepperoni",
+        "description": "Tomate, mozzarella y pepperoni.",
+        "price": 14900,
+        "image": "/media/catalogo-v21/pepperoni.webp",
+        "ingredients": [
+          "Tomate",
+          "Mozzarella",
+          "Pepperoni"
+        ],
+        "removable": [
+          "Tomate",
+          "Mozzarella",
+          "Pepperoni"
+        ],
+        "archived": false,
+        "position": 2,
+        "available": true,
+        "slug": null,
+        "category": "Pizzas artesanales",
+        "sizeCm": 30,
+        "cheeseMode": "swap",
+        "dietClass": "plant",
+        "dietVerified": false,
+        "canSwap": true,
+        "cheeseLabels": [
+          "Mozzarella"
+        ],
+        "standardAvailable": true,
+        "veganAvailable": true
+      },
+      {
+        "id": "00000000-0000-4000-8001-000000000003",
+        "name": "Pepperoni & Olive",
+        "description": "Tomate, mozzarella, pepperoni y aceitunas negras.",
+        "price": 15900,
+        "image": "/media/catalogo-v21/pepperoni-olive.webp",
+        "ingredients": [
+          "Tomate",
+          "Mozzarella",
+          "Pepperoni",
+          "Aceitunas negras"
+        ],
+        "removable": [
+          "Tomate",
+          "Mozzarella",
+          "Pepperoni",
+          "Aceitunas negras"
+        ],
+        "archived": false,
+        "position": 3,
+        "available": true,
+        "slug": null,
+        "category": "Pizzas artesanales",
+        "sizeCm": 30,
+        "cheeseMode": "swap",
+        "dietClass": "plant",
+        "dietVerified": false,
+        "canSwap": true,
+        "cheeseLabels": [
+          "Mozzarella"
+        ],
+        "standardAvailable": true,
+        "veganAvailable": true
+      },
+      {
+        "id": "00000000-0000-4000-8001-000000000004",
+        "name": "Mediterránea",
+        "description": "Mozzarella, aceitunas negras, alcachofa, tomate cherry y orégano.",
+        "price": 20900,
+        "image": "/media/catalogo-v2/mediterranea.webp",
+        "ingredients": [
+          "Mozzarella",
+          "Aceitunas negras",
+          "Alcachofa",
+          "Tomate cherry",
+          "Orégano"
+        ],
+        "removable": [
+          "Mozzarella",
+          "Aceitunas negras",
+          "Alcachofa",
+          "Tomate cherry",
+          "Orégano"
+        ],
+        "archived": false,
+        "position": 4,
+        "available": true,
+        "slug": null,
+        "category": "Pizzas artesanales",
+        "sizeCm": 30,
+        "cheeseMode": "swap",
+        "dietClass": "option",
+        "dietVerified": false,
+        "canSwap": true,
+        "cheeseLabels": [
+          "Mozzarella"
+        ],
+        "standardAvailable": true,
+        "veganAvailable": true
+      },
+      {
+        "id": "00000000-0000-4000-8001-000000000005",
+        "name": "Salmone",
+        "description": "Salmón, arúgula, queso cremoso y ralladura de limón.",
+        "price": 25900,
+        "image": "/media/catalogo-v21/salmone.webp",
+        "ingredients": [
+          "Salmón",
+          "Arúgula",
+          "Queso cremoso",
+          "Ralladura de limón"
+        ],
+        "removable": [
+          "Salmón",
+          "Arúgula",
+          "Queso cremoso",
+          "Ralladura de limón"
+        ],
+        "archived": false,
+        "position": 5,
+        "available": true,
+        "slug": null,
+        "category": "Pizzas artesanales",
+        "sizeCm": 30,
+        "cheeseMode": "none",
+        "dietClass": "plant",
+        "dietVerified": false,
+        "canSwap": false,
+        "cheeseLabels": [],
+        "standardAvailable": true,
+        "veganAvailable": false
+      },
+      {
+        "id": "00000000-0000-4000-8001-000000000006",
+        "name": "Tonno",
+        "description": "Masa artesanal con salsa de tomate, mozzarella, atún premium de corte sashimi, arúgula y aceite de oliva extra virgen.",
+        "price": 24900,
+        "image": "/media/catalogo-v21/tonno.webp",
+        "ingredients": [
+          "Masa artesanal",
+          "Salsa de tomate",
+          "Mozzarella",
+          "Atún premium de corte sashimi",
+          "Arúgula",
+          "Aceite de oliva extra virgen"
+        ],
+        "removable": [
+          "Salsa de tomate",
+          "Mozzarella",
+          "Atún premium de corte sashimi",
+          "Arúgula",
+          "Aceite de oliva extra virgen"
+        ],
+        "archived": false,
+        "position": 6,
+        "available": true,
+        "slug": null,
+        "category": "Pizzas artesanales",
+        "sizeCm": 30,
+        "cheeseMode": "swap",
+        "dietClass": "plant",
+        "dietVerified": false,
+        "canSwap": true,
+        "cheeseLabels": [
+          "Mozzarella"
+        ],
+        "standardAvailable": true,
+        "veganAvailable": true
+      },
+      {
+        "id": "00000000-0000-4000-8001-000000000007",
+        "name": "Bosco Vegana",
+        "description": "Hongos frescos, aceitunas negras, queso vegano y arúgula fresca sobre nuestra masa artesanal, con salsa de tomate y aceite de oliva extra virgen.",
+        "price": 17900,
+        "image": "/media/catalogo-v2/bosco-vegana.webp",
+        "ingredients": [
+          "Masa artesanal",
+          "Salsa de tomate",
+          "Queso vegano GÜD",
+          "Champiñones",
+          "Aceitunas negras",
+          "Arúgula",
+          "Aceite de oliva extra virgen"
+        ],
+        "removable": [
+          "Champiñones",
+          "Aceitunas negras",
+          "Arúgula"
+        ],
+        "archived": false,
+        "position": 7,
+        "available": true,
+        "slug": "bosco-vegana",
+        "category": "Pizzas artesanales",
+        "sizeCm": 30,
+        "cheeseMode": "native",
+        "dietClass": "vegan",
+        "dietVerified": true,
+        "canSwap": false,
+        "cheeseLabels": [],
+        "standardAvailable": true,
+        "veganAvailable": false
+      },
+      {
+        "id": "00000000-0000-4000-8001-000000000008",
+        "name": "Olive Nere",
+        "description": "Salsa de tomate, Mozzarella, Aceitunas negras.",
+        "price": 14900,
+        "image": "/media/catalogo-v21/olive-nere.webp",
+        "ingredients": [
+          "Salsa de tomate",
+          "Mozzarella",
+          "Aceitunas negras"
+        ],
+        "removable": [
+          "Salsa de tomate",
+          "Mozzarella",
+          "Aceitunas negras"
+        ],
+        "archived": false,
+        "position": 8,
+        "available": true,
+        "slug": "olive-nere",
+        "category": "Pizzas artesanales",
+        "sizeCm": 30,
+        "cheeseMode": "swap",
+        "dietClass": "option",
+        "dietVerified": false,
+        "canSwap": true,
+        "cheeseLabels": [
+          "Mozzarella"
+        ],
+        "standardAvailable": true,
+        "veganAvailable": true
+      },
+      {
+        "id": "00000000-0000-4000-8001-000000000009",
+        "name": "Funghi",
+        "description": "Salsa de tomate, Mozzarella, Champiñones.",
+        "price": 14900,
+        "image": "/media/catalogo-v21/funghi.webp",
+        "ingredients": [
+          "Salsa de tomate",
+          "Mozzarella",
+          "Champiñones"
+        ],
+        "removable": [
+          "Salsa de tomate",
+          "Mozzarella",
+          "Champiñones"
+        ],
+        "archived": false,
+        "position": 9,
+        "available": true,
+        "slug": "funghi",
+        "category": "Pizzas artesanales",
+        "sizeCm": 30,
+        "cheeseMode": "swap",
+        "dietClass": "option",
+        "dietVerified": false,
+        "canSwap": true,
+        "cheeseLabels": [
+          "Mozzarella"
+        ],
+        "standardAvailable": true,
+        "veganAvailable": true
+      },
+      {
+        "id": "00000000-0000-4000-8001-000000000010",
+        "name": "Pepperoni & Funghi",
+        "description": "Salsa de tomate, Mozzarella, Pepperoni, Champiñones.",
+        "price": 15900,
+        "image": "/media/catalogo-v21/pepperoni-funghi.webp",
+        "ingredients": [
+          "Salsa de tomate",
+          "Mozzarella",
+          "Pepperoni",
+          "Champiñones"
+        ],
+        "removable": [
+          "Salsa de tomate",
+          "Mozzarella",
+          "Pepperoni",
+          "Champiñones"
+        ],
+        "archived": false,
+        "position": 10,
+        "available": true,
+        "slug": "pepperoni-funghi",
+        "category": "Pizzas artesanales",
+        "sizeCm": 30,
+        "cheeseMode": "swap",
+        "dietClass": "plant",
+        "dietVerified": false,
+        "canSwap": true,
+        "cheeseLabels": [
+          "Mozzarella"
+        ],
+        "standardAvailable": true,
+        "veganAvailable": true
+      }
+    ],
+    "zones": [],
+    "promotions": [],
+    "orders": [],
+    "ingredients": [
+      {
+        "id": "00000000-0000-4000-8002-000000000005",
+        "name": "Aceite de oliva extra virgen",
+        "motherFormula": null,
+        "cheeseRole": null,
+        "referencePrice": null,
+        "unit": "ml",
+        "stock": 10000,
+        "minimum": 100,
+        "supplier": "",
+        "purchaseQuantity": 2000,
+        "purchasePrice": 30500,
+        "purchaseUnit": "ml",
+        "purchaseDate": null,
+        "presentation": "2000 ml",
+        "unitCost": 15.25
+      },
+      {
+        "id": "00000000-0000-4000-8002-000000000014",
+        "name": "Aceitunas negras",
+        "motherFormula": null,
+        "cheeseRole": null,
+        "referencePrice": null,
+        "unit": "g",
+        "stock": 10000,
+        "minimum": 100,
+        "supplier": "",
+        "purchaseQuantity": 30,
+        "purchasePrice": 500,
+        "purchaseUnit": "g",
+        "purchaseDate": null,
+        "presentation": "Porción estimada de 30 g",
+        "unitCost": 16.666666666666668
+      },
+      {
+        "id": "00000000-0000-4000-8002-000000000018",
+        "name": "Albahaca fresca",
+        "motherFormula": null,
+        "cheeseRole": null,
+        "referencePrice": null,
+        "unit": "g",
+        "stock": 10000,
+        "minimum": 100,
+        "supplier": "",
+        "purchaseQuantity": 0,
+        "purchasePrice": 0,
+        "purchaseUnit": "g",
+        "purchaseDate": null,
+        "presentation": "",
+        "unitCost": null
+      },
+      {
+        "id": "00000000-0000-4000-8002-000000000015",
+        "name": "Arúgula",
+        "motherFormula": null,
+        "cheeseRole": null,
+        "referencePrice": null,
+        "unit": "g",
+        "stock": 10000,
+        "minimum": 100,
+        "supplier": "",
+        "purchaseQuantity": 15,
+        "purchasePrice": 400,
+        "purchaseUnit": "g",
+        "purchaseDate": null,
+        "presentation": "Porción estimada de 15 g",
+        "unitCost": 26.666666666666668
+      },
+      {
+        "id": "00000000-0000-4000-8002-000000000007",
+        "name": "Atún premium de corte sashimi",
+        "motherFormula": null,
+        "cheeseRole": null,
+        "referencePrice": null,
+        "unit": "g",
+        "stock": 10000,
+        "minimum": 100,
+        "supplier": "",
+        "purchaseQuantity": 500,
+        "purchasePrice": 22000,
+        "purchaseUnit": "g",
+        "purchaseDate": null,
+        "presentation": "500 g",
+        "unitCost": 44
+      },
+      {
+        "id": "00000000-0000-4000-8002-000000000009",
+        "name": "Cajas",
+        "motherFormula": null,
+        "cheeseRole": null,
+        "referencePrice": null,
+        "unit": "pz",
+        "stock": 100,
+        "minimum": 5,
+        "supplier": "",
+        "purchaseQuantity": 1,
+        "purchasePrice": 1200,
+        "purchaseUnit": "pz",
+        "purchaseDate": null,
+        "presentation": "1 pz",
+        "unitCost": 1200
+      },
+      {
+        "id": "00000000-0000-4000-8002-000000000013",
+        "name": "Champiñones",
+        "motherFormula": null,
+        "cheeseRole": null,
+        "referencePrice": null,
+        "unit": "g",
+        "stock": 10000,
+        "minimum": 100,
+        "supplier": "",
+        "purchaseQuantity": 1000,
+        "purchasePrice": 9800,
+        "purchaseUnit": "g",
+        "purchaseDate": null,
+        "presentation": "1000 g",
+        "unitCost": 9.8
+      },
+      {
+        "id": "00000000-0000-4000-8002-000000000001",
+        "name": "Harina Selecta",
+        "motherFormula": null,
+        "cheeseRole": null,
+        "referencePrice": null,
+        "unit": "g",
+        "stock": 10000,
+        "minimum": 100,
+        "supplier": "",
+        "purchaseQuantity": 10000,
+        "purchasePrice": 19948,
+        "purchaseUnit": "g",
+        "purchaseDate": null,
+        "presentation": "10000 g",
+        "unitCost": 1.9948
+      },
+      {
+        "id": "00000000-0000-4000-8002-000000000011",
+        "name": "Masa artesanal",
+        "motherFormula": {
+          "kind": "masa",
+          "balls": 3,
+          "steps": [
+            "Incorporar la levadura al agua.",
+            "Agregar la harina.",
+            "Amasar durante 1 minuto.",
+            "Incorporar la sal.",
+            "Amasar 2 minutos más.",
+            "Dividir la masa en bollos.",
+            "Fermentar una sola vez durante 60 a 120 minutos.",
+            "Estirar a mano conservando el cornicione.",
+            "Hornear a 250 °C aproximadamente 9 minutos.",
+            "Dar acabado leopardo con soplete Truper apto para repostería."
+          ],
+          "waterC": 40,
+          "version": "1.0",
+          "waterMl": 300,
+          "saltTbsp": 1,
+          "targetCm": 30,
+          "yeastTsp": 1,
+          "ballGrams": 273,
+          "hydration": 60,
+          "costStatus": "provisional",
+          "flourGrams": 500
+        },
+        "cheeseRole": null,
+        "referencePrice": null,
+        "unit": "g",
+        "stock": 10000,
+        "minimum": 100,
+        "supplier": "",
+        "purchaseQuantity": 273,
+        "purchasePrice": 350,
+        "purchaseUnit": "g",
+        "purchaseDate": null,
+        "presentation": "Bollo provisional de 273 g",
+        "unitCost": 1.2820512820512822
+      },
+      {
+        "id": "00000000-0000-4000-8002-000000000002",
+        "name": "Mozzarella",
+        "motherFormula": null,
+        "cheeseRole": "base",
+        "referencePrice": null,
+        "unit": "g",
+        "stock": 10000,
+        "minimum": 100,
+        "supplier": "",
+        "purchaseQuantity": 2260,
+        "purchasePrice": 30000,
+        "purchaseUnit": "g",
+        "purchaseDate": null,
+        "presentation": "2260 g",
+        "unitCost": 13.274336283185841
+      },
+      {
+        "id": "00000000-0000-4000-8002-000000000003",
+        "name": "Pepperoni",
+        "motherFormula": null,
+        "cheeseRole": null,
+        "referencePrice": null,
+        "unit": "g",
+        "stock": 10000,
+        "minimum": 100,
+        "supplier": "",
+        "purchaseQuantity": 2260,
+        "purchasePrice": 39700,
+        "purchaseUnit": "g",
+        "purchaseDate": null,
+        "presentation": "2260 g",
+        "unitCost": 17.56637168141593
+      },
+      {
+        "id": "00000000-0000-4000-8002-000000000004",
+        "name": "Queso Philadelphia",
+        "motherFormula": null,
+        "cheeseRole": null,
+        "referencePrice": null,
+        "unit": "g",
+        "stock": 10000,
+        "minimum": 100,
+        "supplier": "",
+        "purchaseQuantity": 800,
+        "purchasePrice": 15800,
+        "purchaseUnit": "g",
+        "purchaseDate": null,
+        "presentation": "800 g",
+        "unitCost": 19.75
+      },
+      {
+        "id": "00000000-0000-4000-8002-000000000010",
+        "name": "Queso vegano GÜD",
+        "motherFormula": null,
+        "cheeseRole": "vegan",
+        "referencePrice": null,
+        "unit": "g",
+        "stock": 10000,
+        "minimum": 100,
+        "supplier": "",
+        "purchaseQuantity": 400,
+        "purchasePrice": 8000,
+        "purchaseUnit": "g",
+        "purchaseDate": null,
+        "presentation": "400 g",
+        "unitCost": 20
+      },
+      {
+        "id": "00000000-0000-4000-8002-000000000006",
+        "name": "Salmón",
+        "motherFormula": null,
+        "cheeseRole": null,
+        "referencePrice": null,
+        "unit": "g",
+        "stock": 10000,
+        "minimum": 100,
+        "supplier": "",
+        "purchaseQuantity": 100,
+        "purchasePrice": 20900,
+        "purchaseUnit": "g",
+        "purchaseDate": null,
+        "presentation": "100 g",
+        "unitCost": 209
+      },
+      {
+        "id": "00000000-0000-4000-8002-000000000008",
+        "name": "Salsa",
+        "motherFormula": null,
+        "cheeseRole": null,
+        "referencePrice": null,
+        "unit": "ml",
+        "stock": 10000,
+        "minimum": 100,
+        "supplier": "",
+        "purchaseQuantity": 0,
+        "purchasePrice": 0,
+        "purchaseUnit": "ml",
+        "purchaseDate": null,
+        "presentation": "",
+        "unitCost": null
+      },
+      {
+        "id": "00000000-0000-4000-8002-000000000012",
+        "name": "Salsa de tomate",
+        "motherFormula": {
+          "kind": "salsa",
+          "oilId": "00000000-0000-4000-8002-000000000005",
+          "oilMl": null,
+          "basilId": "00000000-0000-4000-8002-000000000018",
+          "tomatoId": "00000000-0000-4000-8002-000000000017",
+          "basilGrams": null,
+          "yieldGrams": null,
+          "tomatoGrams": 400
+        },
+        "cheeseRole": null,
+        "referencePrice": null,
+        "unit": "g",
+        "stock": 10000,
+        "minimum": 100,
+        "supplier": "",
+        "purchaseQuantity": 0,
+        "purchasePrice": 0,
+        "purchaseUnit": "g",
+        "purchaseDate": null,
+        "presentation": "Preparación madre · tomate con su líquido",
+        "unitCost": 6.5
+      },
+      {
+        "id": "00000000-0000-4000-8002-000000000017",
+        "name": "Tomate Prime sin piel",
+        "motherFormula": null,
+        "cheeseRole": null,
+        "referencePrice": null,
+        "unit": "g",
+        "stock": 10000,
+        "minimum": 100,
+        "supplier": "",
+        "purchaseQuantity": 400,
+        "purchasePrice": 2600,
+        "purchaseUnit": "g",
+        "purchaseDate": null,
+        "presentation": "400 g",
+        "unitCost": 6.5
+      },
+      {
+        "id": "00000000-0000-4000-8002-000000000016",
+        "name": "Tomates cherry",
+        "motherFormula": null,
+        "cheeseRole": null,
+        "referencePrice": null,
+        "unit": "g",
+        "stock": 10000,
+        "minimum": 100,
+        "supplier": "",
+        "purchaseQuantity": 40,
+        "purchasePrice": 400,
+        "purchaseUnit": "g",
+        "purchaseDate": null,
+        "presentation": "Porción estimada de 40 g",
+        "unitCost": 10
+      }
+    ],
+    "recipes": [
+      {
+        "productId": "00000000-0000-4000-8001-000000000001",
+        "complete": false,
+        "costPending": true,
+        "items": [
+          {
+            "unit": "ml",
+            "category": "toppings",
+            "quantity": 15,
+            "ingredientId": "00000000-0000-4000-8002-000000000005"
+          },
+          {
+            "unit": "pz",
+            "category": "empaque",
+            "quantity": 1,
+            "ingredientId": "00000000-0000-4000-8002-000000000009"
+          },
+          {
+            "unit": "g",
+            "category": "masa",
+            "quantity": 273,
+            "ingredientId": "00000000-0000-4000-8002-000000000011"
+          },
+          {
+            "unit": "g",
+            "category": "toppings",
+            "quantity": 113.4,
+            "ingredientId": "00000000-0000-4000-8002-000000000002"
+          },
+          {
+            "unit": "g",
+            "category": "salsa",
+            "quantity": 73.71,
+            "ingredientId": "00000000-0000-4000-8002-000000000012"
+          }
+        ],
+        "costUpdatedAt": "2026-11-30T02:11:24.274Z",
+        "motherCost": 829.115,
+        "packagingCost": 1200,
+        "toppingCost": 1734.0597345132744,
+        "cost": null,
+        "partialCost": 3763
+      },
+      {
+        "productId": "00000000-0000-4000-8001-000000000002",
+        "complete": true,
+        "costPending": true,
+        "items": [
+          {
+            "unit": "pz",
+            "category": "empaque",
+            "quantity": 1,
+            "ingredientId": "00000000-0000-4000-8002-000000000009"
+          },
+          {
+            "unit": "g",
+            "category": "masa",
+            "quantity": 273,
+            "ingredientId": "00000000-0000-4000-8002-000000000011"
+          },
+          {
+            "unit": "g",
+            "category": "toppings",
+            "quantity": 113.4,
+            "ingredientId": "00000000-0000-4000-8002-000000000002"
+          },
+          {
+            "unit": "g",
+            "category": "toppings",
+            "quantity": 50,
+            "ingredientId": "00000000-0000-4000-8002-000000000003"
+          },
+          {
+            "unit": "g",
+            "category": "salsa",
+            "quantity": 73.71,
+            "ingredientId": "00000000-0000-4000-8002-000000000012"
+          }
+        ],
+        "costUpdatedAt": "2026-11-30T02:11:24.274Z",
+        "motherCost": 829.115,
+        "packagingCost": 1200,
+        "toppingCost": 2383.6283185840707,
+        "cost": 4413,
+        "partialCost": 4413
+      },
+      {
+        "productId": "00000000-0000-4000-8001-000000000003",
+        "complete": true,
+        "costPending": true,
+        "items": [
+          {
+            "unit": "g",
+            "category": "toppings",
+            "quantity": 30,
+            "ingredientId": "00000000-0000-4000-8002-000000000014"
+          },
+          {
+            "unit": "pz",
+            "category": "empaque",
+            "quantity": 1,
+            "ingredientId": "00000000-0000-4000-8002-000000000009"
+          },
+          {
+            "unit": "g",
+            "category": "masa",
+            "quantity": 273,
+            "ingredientId": "00000000-0000-4000-8002-000000000011"
+          },
+          {
+            "unit": "g",
+            "category": "toppings",
+            "quantity": 113.4,
+            "ingredientId": "00000000-0000-4000-8002-000000000002"
+          },
+          {
+            "unit": "g",
+            "category": "toppings",
+            "quantity": 50,
+            "ingredientId": "00000000-0000-4000-8002-000000000003"
+          },
+          {
+            "unit": "g",
+            "category": "salsa",
+            "quantity": 73.71,
+            "ingredientId": "00000000-0000-4000-8002-000000000012"
+          }
+        ],
+        "costUpdatedAt": "2026-11-30T02:11:24.274Z",
+        "motherCost": 829.115,
+        "packagingCost": 1200,
+        "toppingCost": 2883.6283185840707,
+        "cost": 4913,
+        "partialCost": 4913
+      },
+      {
+        "productId": "00000000-0000-4000-8001-000000000004",
+        "complete": false,
+        "costPending": false,
+        "items": [
+          {
+            "unit": "g",
+            "category": "toppings",
+            "quantity": 130,
+            "ingredientId": "00000000-0000-4000-8002-000000000002"
+          }
+        ],
+        "costUpdatedAt": "2026-11-30T02:11:24.274Z",
+        "motherCost": 0,
+        "packagingCost": 0,
+        "toppingCost": 1725.6637168141592,
+        "cost": null,
+        "partialCost": 1726
+      },
+      {
+        "productId": "00000000-0000-4000-8001-000000000005",
+        "complete": false,
+        "costPending": true,
+        "items": [
+          {
+            "unit": "g",
+            "category": "toppings",
+            "quantity": 15,
+            "ingredientId": "00000000-0000-4000-8002-000000000015"
+          },
+          {
+            "unit": "pz",
+            "category": "empaque",
+            "quantity": 1,
+            "ingredientId": "00000000-0000-4000-8002-000000000009"
+          },
+          {
+            "unit": "g",
+            "category": "masa",
+            "quantity": 273,
+            "ingredientId": "00000000-0000-4000-8002-000000000011"
+          },
+          {
+            "unit": "g",
+            "category": "toppings",
+            "quantity": 30,
+            "ingredientId": "00000000-0000-4000-8002-000000000004"
+          },
+          {
+            "unit": "g",
+            "category": "toppings",
+            "quantity": 40,
+            "ingredientId": "00000000-0000-4000-8002-000000000006"
+          }
+        ],
+        "costUpdatedAt": "2026-11-30T02:11:24.274Z",
+        "motherCost": 350,
+        "packagingCost": 1200,
+        "toppingCost": 9352.5,
+        "cost": null,
+        "partialCost": 10903
+      },
+      {
+        "productId": "00000000-0000-4000-8001-000000000006",
+        "complete": true,
+        "costPending": true,
+        "items": [
+          {
+            "unit": "ml",
+            "category": "toppings",
+            "quantity": 15,
+            "ingredientId": "00000000-0000-4000-8002-000000000005"
+          },
+          {
+            "unit": "g",
+            "category": "toppings",
+            "quantity": 15,
+            "ingredientId": "00000000-0000-4000-8002-000000000015"
+          },
+          {
+            "unit": "g",
+            "category": "toppings",
+            "quantity": 50,
+            "ingredientId": "00000000-0000-4000-8002-000000000007"
+          },
+          {
+            "unit": "pz",
+            "category": "empaque",
+            "quantity": 1,
+            "ingredientId": "00000000-0000-4000-8002-000000000009"
+          },
+          {
+            "unit": "g",
+            "category": "masa",
+            "quantity": 273,
+            "ingredientId": "00000000-0000-4000-8002-000000000011"
+          },
+          {
+            "unit": "g",
+            "category": "toppings",
+            "quantity": 113.4,
+            "ingredientId": "00000000-0000-4000-8002-000000000002"
+          },
+          {
+            "unit": "g",
+            "category": "salsa",
+            "quantity": 73.71,
+            "ingredientId": "00000000-0000-4000-8002-000000000012"
+          }
+        ],
+        "costUpdatedAt": "2026-11-30T02:11:24.274Z",
+        "motherCost": 829.115,
+        "packagingCost": 1200,
+        "toppingCost": 4334.059734513275,
+        "cost": 6363,
+        "partialCost": 6363
+      },
+      {
+        "productId": "00000000-0000-4000-8001-000000000007",
+        "complete": true,
+        "costPending": true,
+        "items": [
+          {
+            "unit": "ml",
+            "category": "toppings",
+            "quantity": 15,
+            "ingredientId": "00000000-0000-4000-8002-000000000005"
+          },
+          {
+            "unit": "g",
+            "category": "toppings",
+            "quantity": 30,
+            "ingredientId": "00000000-0000-4000-8002-000000000014"
+          },
+          {
+            "unit": "g",
+            "category": "toppings",
+            "quantity": 15,
+            "ingredientId": "00000000-0000-4000-8002-000000000015"
+          },
+          {
+            "unit": "pz",
+            "category": "empaque",
+            "quantity": 1,
+            "ingredientId": "00000000-0000-4000-8002-000000000009"
+          },
+          {
+            "unit": "g",
+            "category": "toppings",
+            "quantity": 56.7,
+            "ingredientId": "00000000-0000-4000-8002-000000000013"
+          },
+          {
+            "unit": "g",
+            "category": "masa",
+            "quantity": 273,
+            "ingredientId": "00000000-0000-4000-8002-000000000011"
+          },
+          {
+            "unit": "g",
+            "category": "toppings",
+            "quantity": 113.4,
+            "ingredientId": "00000000-0000-4000-8002-000000000010"
+          },
+          {
+            "unit": "g",
+            "category": "salsa",
+            "quantity": 73.71,
+            "ingredientId": "00000000-0000-4000-8002-000000000012"
+          }
+        ],
+        "costUpdatedAt": "2026-11-30T02:11:24.274Z",
+        "motherCost": 829.115,
+        "packagingCost": 1200,
+        "toppingCost": 3952.41,
+        "cost": 5982,
+        "partialCost": 5982
+      },
+      {
+        "productId": "00000000-0000-4000-8001-000000000008",
+        "complete": true,
+        "costPending": true,
+        "items": [
+          {
+            "unit": "g",
+            "category": "toppings",
+            "quantity": 30,
+            "ingredientId": "00000000-0000-4000-8002-000000000014"
+          },
+          {
+            "unit": "pz",
+            "category": "empaque",
+            "quantity": 1,
+            "ingredientId": "00000000-0000-4000-8002-000000000009"
+          },
+          {
+            "unit": "g",
+            "category": "masa",
+            "quantity": 273,
+            "ingredientId": "00000000-0000-4000-8002-000000000011"
+          },
+          {
+            "unit": "g",
+            "category": "toppings",
+            "quantity": 113.4,
+            "ingredientId": "00000000-0000-4000-8002-000000000002"
+          },
+          {
+            "unit": "g",
+            "category": "salsa",
+            "quantity": 73.71,
+            "ingredientId": "00000000-0000-4000-8002-000000000012"
+          }
+        ],
+        "costUpdatedAt": "2026-11-30T02:11:24.274Z",
+        "motherCost": 829.115,
+        "packagingCost": 1200,
+        "toppingCost": 2005.3097345132744,
+        "cost": 4034,
+        "partialCost": 4034
+      },
+      {
+        "productId": "00000000-0000-4000-8001-000000000009",
+        "complete": true,
+        "costPending": true,
+        "items": [
+          {
+            "unit": "pz",
+            "category": "empaque",
+            "quantity": 1,
+            "ingredientId": "00000000-0000-4000-8002-000000000009"
+          },
+          {
+            "unit": "g",
+            "category": "toppings",
+            "quantity": 56.7,
+            "ingredientId": "00000000-0000-4000-8002-000000000013"
+          },
+          {
+            "unit": "g",
+            "category": "masa",
+            "quantity": 273,
+            "ingredientId": "00000000-0000-4000-8002-000000000011"
+          },
+          {
+            "unit": "g",
+            "category": "toppings",
+            "quantity": 113.4,
+            "ingredientId": "00000000-0000-4000-8002-000000000002"
+          },
+          {
+            "unit": "g",
+            "category": "salsa",
+            "quantity": 73.71,
+            "ingredientId": "00000000-0000-4000-8002-000000000012"
+          }
+        ],
+        "costUpdatedAt": "2026-11-30T02:11:24.274Z",
+        "motherCost": 829.115,
+        "packagingCost": 1200,
+        "toppingCost": 2060.9697345132745,
+        "cost": 4090,
+        "partialCost": 4090
+      },
+      {
+        "productId": "00000000-0000-4000-8001-000000000010",
+        "complete": true,
+        "costPending": true,
+        "items": [
+          {
+            "unit": "pz",
+            "category": "empaque",
+            "quantity": 1,
+            "ingredientId": "00000000-0000-4000-8002-000000000009"
+          },
+          {
+            "unit": "g",
+            "category": "toppings",
+            "quantity": 56.7,
+            "ingredientId": "00000000-0000-4000-8002-000000000013"
+          },
+          {
+            "unit": "g",
+            "category": "masa",
+            "quantity": 273,
+            "ingredientId": "00000000-0000-4000-8002-000000000011"
+          },
+          {
+            "unit": "g",
+            "category": "toppings",
+            "quantity": 113.4,
+            "ingredientId": "00000000-0000-4000-8002-000000000002"
+          },
+          {
+            "unit": "g",
+            "category": "toppings",
+            "quantity": 50,
+            "ingredientId": "00000000-0000-4000-8002-000000000003"
+          },
+          {
+            "unit": "g",
+            "category": "salsa",
+            "quantity": 73.71,
+            "ingredientId": "00000000-0000-4000-8002-000000000012"
+          }
+        ],
+        "costUpdatedAt": "2026-11-30T02:11:24.274Z",
+        "motherCost": 829.115,
+        "packagingCost": 1200,
+        "toppingCost": 2939.288318584071,
+        "cost": 4968,
+        "partialCost": 4968
+      }
+    ],
+    "dough": [],
+    "expenses": [],
+    "sales": [],
+    "channels": [
+      {
+        "id": "didi",
+        "name": "DiDi Food",
+        "commission": 30,
+        "presentation": {},
+        "productPrices": {
+          "00000000-0000-4000-8001-000000000001": 15900,
+          "00000000-0000-4000-8001-000000000002": 16900,
+          "00000000-0000-4000-8001-000000000003": 18900,
+          "00000000-0000-4000-8001-000000000005": 29900,
+          "00000000-0000-4000-8001-000000000006": 28900,
+          "00000000-0000-4000-8001-000000000007": 20900,
+          "00000000-0000-4000-8001-000000000008": 16900,
+          "00000000-0000-4000-8001-000000000009": 16900,
+          "00000000-0000-4000-8001-000000000010": 18900
+        }
+      },
+      {
+        "id": "other",
+        "name": "Otros",
+        "commission": null,
+        "presentation": {},
+        "productPrices": {}
+      },
+      {
+        "id": "rappi",
+        "name": "Rappi",
+        "commission": 30,
+        "presentation": {},
+        "productPrices": {
+          "00000000-0000-4000-8001-000000000001": 15900,
+          "00000000-0000-4000-8001-000000000002": 16900,
+          "00000000-0000-4000-8001-000000000003": 18900,
+          "00000000-0000-4000-8001-000000000005": 29900,
+          "00000000-0000-4000-8001-000000000006": 28900,
+          "00000000-0000-4000-8001-000000000007": 20900,
+          "00000000-0000-4000-8001-000000000008": 16900,
+          "00000000-0000-4000-8001-000000000009": 16900,
+          "00000000-0000-4000-8001-000000000010": 18900
+        }
+      },
+      {
+        "id": "store",
+        "name": "Tienda propia",
+        "commission": null,
+        "presentation": {},
+        "productPrices": {}
+      },
+      {
+        "id": "uber",
+        "name": "Uber Eats",
+        "commission": 30,
+        "presentation": {},
+        "productPrices": {
+          "00000000-0000-4000-8001-000000000001": 15900,
+          "00000000-0000-4000-8001-000000000002": 16900,
+          "00000000-0000-4000-8001-000000000003": 18900,
+          "00000000-0000-4000-8001-000000000005": 29900,
+          "00000000-0000-4000-8001-000000000006": 28900,
+          "00000000-0000-4000-8001-000000000007": 20900,
+          "00000000-0000-4000-8001-000000000008": 16900,
+          "00000000-0000-4000-8001-000000000009": 16900,
+          "00000000-0000-4000-8001-000000000010": 18900
+        }
+      },
+      {
+        "id": "whatsapp",
+        "name": "WhatsApp",
+        "commission": null,
+        "presentation": {},
+        "productPrices": {}
+      }
+    ],
+    "movements": []
+  },
+  "kitchen": {
+    "orders": [],
+    "settings": {
+      "open": false,
+      "ovenMinutes": 9,
+      "ovenCapacity": 1,
+      "temperature": 250
+    }
+  }
+}
