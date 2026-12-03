@@ -73,3 +73,57 @@ export async function queueDirectLabels(d: DB, orderId: string) {
     [orderId, process.env.COMMERCE_MODE === "live" || catalogPosEnabled()],
   );
 }
+
+interface LabelRow {
+  channel: string;
+  environment: string;
+  number: number;
+  external: string;
+  date: string | Date;
+  name: string;
+  quantity: number;
+  cheese: string | null;
+  removed: string[];
+  note: string;
+}
+
+async function enqueueOriginal(d: DB, orderId: string, rows: LabelRow[]) {
+  const first = rows[0];
+  if (!first) return;
+  const units = rows.reduce((n, row) => n + row.quantity, 0);
+  const items = rows.map(({ name, quantity, cheese, removed, note }) => ({
+    name, quantity, cheese, removed, note,
+  }));
+  const detail = items.map(item => [
+    `${item.quantity} × ${item.name}`,
+    item.cheese ? "queso vegano" : "",
+    item.removed.length ? "sin " + item.removed.join(", ") : "",
+    item.note,
+  ].filter(Boolean).join(" · ")).join("\n");
+  const payload = {
+    environment: first.environment, channel: first.channel, order: first.number,
+    external: first.external, date: first.date, box: 1, boxes: 1, units, items,
+    product: units === 1 ? first.name : `${units} pizzas`,
+    vegan: units === 1 ? first.cheese : null,
+    removed: units === 1 ? first.removed : [],
+    note: units === 1 ? first.note : detail.length <= 160 ? detail : "Consulta el detalle por pizza en la comanda.",
+  };
+  await d.query(
+    `insert into sandbox_label_jobs(order_id,batch,original,box,payload)
+     values($1,$1,true,1,$2::text::jsonb) on conflict do nothing`,
+    [orderId, JSON.stringify(payload)],
+  );
+}
+
+export async function queueExternalPos(d: DB, orderId: string) {
+  const rows = await d.query<LabelRow>(
+    `select case o.external_platform when 'uber' then 'UBER EATS' when 'rappi' then 'RAPPI' when 'didi' then 'DIDI FOOD'
+              else case when o.channel='pos' then 'VENTA DIRECTA' else 'PEDIDO DIRECTO / WEB' end end as channel,
+            case when o.payment_gateway='production' or (o.channel='pos' and $2::boolean)
+                 then 'PRODUCCION' else 'SANDBOX' end as environment,
+            o.number,coalesce(o.external_folio,'#'||o.number) as external,coalesce(o.paid_at,o.created_at) as date,
+            i.name,i.quantity,i.cheese,i.removed,i.note
+     from orders o join order_items i on i.order_id=o.id where o.id=$1 and o.channel='pos' and o.external_platform is not null and o.payment_status='external_pending_settlement' order by i.id`,
+    [orderId, process.env.COMMERCE_MODE === "live" || catalogPosEnabled()]);
+  await enqueueOriginal(d, orderId, rows);
+}

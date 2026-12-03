@@ -4,7 +4,7 @@ export const platformNames = {
   didi: "DiDi Food",
 } as const;
 export type PlatformId = keyof typeof platformNames;
-export const platformIds: PlatformId[] = ["rappi", "uber", "didi"];
+export const platformIds = ["rappi", "uber", "didi"] as const;
 
 export const defaultDirect = {
   visible: true,

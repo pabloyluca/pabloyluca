@@ -218,11 +218,13 @@ export async function orders(
 export async function orders(d: DB, privateData: boolean) {
   const sandbox = ["sandbox","online-sandbox"].includes(process.env.COMMERCE_MODE || "");
   const joined = sandbox ? "left join uber_sandbox_orders ux on ux.local_id=o.id" : "";
-  const accepted = sandbox ? "coalesce(o.paid_at,ux.accepted_at)" : "o.paid_at";
+  const manual = "case when o.channel='pos' and o.external_platform is not null then o.created_at end";
+  const accepted = `coalesce(o.paid_at,${manual}${sandbox ? ",ux.accepted_at" : ""})`;
   const uber = sandbox ? ",case when ux.local_id is not null then jsonb_build_object('code',ux.display_id,'readyAt',ux.ready_at,'source',ux.source,'readySync',ux.ready_sync) end as uber" : "";
   const extra = privateData
-    ? `,case when o.channel='pos' then jsonb_build_object('subtotal',o.subtotal,'discount',o.discount,
+    ? `,case when o.channel='pos' and o.external_platform is null then jsonb_build_object('subtotal',o.subtotal,'discount',o.discount,
         'surcharge',o.pos_surcharge,'operator',o.pos_operator,'method',(select method from payments where id=o.settled_payment_id)) end as "posReceipt",
+        case when o.channel='pos' and o.external_platform is not null then (select fee from finance_sales where order_id=o.id) end as "externalCommission",
         (select jsonb_agg(jsonb_build_object('actor',h.actor,'date',h.created_at,'previous',h.previous_amount,
           'amount',h.new_amount,'reason',h.reason) order by h.id) from pl_finance.pos_income_history h where h.order_id=o.id) as "incomeHistory",
         o.total,o.customer_name as name,o.phone,o.email,o.address,o.delivery_references as "references",o.notes,o.created_at as "createdAt"`
@@ -230,6 +232,7 @@ export async function orders(d: DB, privateData: boolean) {
   return d.query<
     KitchenOrder | AdminOrder
   >(`select o.id,o.number,o.status,o.mode,o.channel,o.payment_status as "paymentStatus",${accepted} as "paidAt"${extra}${uber},
+ case when o.channel='pos' and o.external_platform is not null then jsonb_build_object('platform',o.external_platform,'folio',o.external_folio) end as "externalPos",
  coalesce((select jsonb_agg(jsonb_build_object('id',u.id,'name',i.name,'image',i.image,'removed',i.removed,'note',i.note,'cheese',i.cheese,'cheeseSupplement',i.cheese_supplement,'status',u.status,'startedAt',u.started_at,'endsAt',u.ends_at) order by i.id,u.ordinal) from order_items i join order_item_units u on u.item_id=i.id where i.order_id=o.id),'[]') as units
  from orders o ${joined} ${privateData ? "" : `where ${accepted} is not null and o.status in ('confirmed','preparing','baking','ready','dispatched')`} order by o.created_at ${privateData ? "desc limit 300" : "asc"}`);
 }

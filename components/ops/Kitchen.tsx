@@ -1,4 +1,5 @@
 "use client";
+import { platformNames } from "@/lib/sales-channels";
 import { useEffect, useRef, useState } from "react";
 import {
   AlarmClock,
@@ -395,7 +396,8 @@ function OrderCard({
       </div>
       <p className="kds-order-meta">
         {order.units.length} {order.units.length === 1 ? "pizza" : "pizzas"} ·
-        {order.channel === "pos" ? "VENTA DIRECTA" : order.uber ? "UBER EATS · " + order.uber.code + " · SANDBOX" : order.channel === "store" ? "PEDIDO DIRECTO / WEB · Pago confirmado" : "Pago confirmado"}
+        {order.externalPos ? `${platformNames[order.externalPos.platform]} · ${order.externalPos.folio} · Pendiente de liquidación`
+          : order.channel === "pos" ? "VENTA DIRECTA" : order.uber ? "UBER EATS · " + order.uber.code + " · SANDBOX" : order.channel === "store" ? "PEDIDO DIRECTO / WEB · Pago confirmado" : "Pago confirmado"}
       </p>
       <small className="kds-mode">
         {order.mode === "delivery" ? (

@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import { Live } from "@/components/Live";
 import { posMethods, type AdminData } from "@/lib/contracts";
+import { platformNames } from "@/lib/sales-channels";
 import {
   activeStatuses,
   addDays,
@@ -623,7 +624,7 @@ function Orders({ data, hasTestKitchen, canEditIncome, mutate }: { canEditIncome
   const orders = data.orders.filter(
     (o) =>
       (!filter || o.status === filter) &&
-      [o.name, o.phone, o.uber?.code || "", orderNo(o.number)].some((x) =>
+      [o.name, o.phone, o.uber?.code || "", o.externalPos?.folio || "", orderNo(o.number)].some((x) =>
         x.toLowerCase().includes(search.toLowerCase()),
       ),
   );
@@ -641,7 +642,7 @@ function Orders({ data, hasTestKitchen, canEditIncome, mutate }: { canEditIncome
     >
       <div className="op-tools">
         <input
-          placeholder="Buscar por número o cliente"
+          placeholder="Buscar por número, folio o cliente"
           aria-label="Buscar pedidos"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
@@ -667,7 +668,8 @@ function Orders({ data, hasTestKitchen, canEditIncome, mutate }: { canEditIncome
           <details className="op-order" key={o.id}>
             <summary>
               <strong>{orderNo(o.number)}</strong>
-              <span>{o.uber ? "UBER EATS · " + o.uber.code + " · SANDBOX" : o.name}</span>
+              <span>{o.externalPos ? `${platformNames[o.externalPos.platform]} · ${o.externalPos.folio}`
+                : o.uber ? "UBER EATS · " + o.uber.code + " · SANDBOX" : o.name}</span>
               <small>{titles[o.status]}</small>
               <b>{money(o.total)}</b>
             </summary>
@@ -683,6 +685,10 @@ function Orders({ data, hasTestKitchen, canEditIncome, mutate }: { canEditIncome
                 Cobrado {money(o.total)} · Responsable {o.posReceipt.operator}
               </p>}
               {o.posReceipt && o.paymentStatus === "manual" && canEditIncome && <IncomeEditor order={o} mutate={mutate} />}
+              {o.externalPos && <p>
+                Plataforma externa · Pendiente de liquidación · Bruto {money(o.total)} · Comisión {o.externalCommission == null ? "pendiente" : money(o.externalCommission)} · Neto {o.externalCommission == null ? "pendiente" : money(o.total - o.externalCommission)}
+              </p>}
+              {o.externalPos && canEditIncome && <CommissionEditor key={o.externalCommission ?? "pending"} order={o} mutate={mutate} />}
               {o.incomeHistory?.map((h,i) => <p key={i}>{localStamp(h.date)} · {h.actor} · {money(h.previous)} → {money(h.amount)} · {h.reason}</p>)}
               {o.address && (
                 <p>
@@ -733,5 +739,27 @@ function IncomeEditor({ order, mutate }: { order: AdminData["orders"][number]; m
     {issue && <p role="alert">{issue}</p>}
     <button type="submit" className="op-primary" disabled={saving || !reason.trim() || Math.round(Number(value)*100) === previous}>Guardar ingreso</button>
     <button type="button" className="op-secondary" disabled={saving} onClick={() => setPrevious(null)}>Cancelar</button>
+  </form>;
+}
+
+function CommissionEditor({ order, mutate }: { order: AdminData["orders"][number]; mutate: Mutate }) {
+  const previous = order.externalCommission ?? null;
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(previous === null ? "" : (previous / 100).toFixed(2));
+  const [issue, setIssue] = useState("");
+  const [saving, setSaving] = useState(false);
+  if (!editing) return <button type="button" className="op-secondary" onClick={() => setEditing(true)}>Editar comisión</button>;
+  return <form className="op-form" onSubmit={async e => {
+    e.preventDefault();
+    setSaving(true);
+    const commission = Math.round(Number(value) * 100);
+    if (await mutate("pos.externalCommission", {id: order.id, previous, commission}, setIssue)) setEditing(false);
+    setSaving(false);
+  }}>
+    <label>Comisión de plataforma (MXN)<input type="number" min="0" max={order.total / 100} step="0.01" required
+      value={value} onChange={e => setValue(e.target.value)} /></label>
+    {issue && <p role="alert">{issue}</p>}
+    <button type="submit" className="op-primary" disabled={saving || !value || Math.round(Number(value) * 100) === previous}>Guardar comisión</button>
+    <button type="button" className="op-secondary" disabled={saving} onClick={() => setEditing(false)}>Cancelar</button>
   </form>;
 }

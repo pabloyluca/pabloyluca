@@ -1,6 +1,6 @@
-import { queueDirectLabels } from "./label-jobs";
+import { queueDirectLabels, queueExternalPos } from "./label-jobs";
 import { checkTakingPayments, gateway, simulator } from "../integrations/mp-config";
-import { storefrontChannels } from "../sales-channels";
+import { platformIds, platformNames, storefrontChannels } from "../sales-channels";
 import { discountAmount } from "../price";
 import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
@@ -501,15 +501,15 @@ export async function consumeReservations(d: DB, orderId: string, reason: string
     [orderId],
   );
 }
-async function recordOrderSale(d: DB, orderId: string, refunded: number, fee: number | null) {
+async function recordOrderSale(d: DB, orderId: string, refunded: number, fee: number | null, saleDate?: string | Date) {
   await d.query(
     `insert into finance_sales(order_id,date,channel,gross,discount,refund,fee,cost,units,product_sales)
-     select o.id,o.paid_at,o.channel,o.subtotal+o.fee+o.pos_surcharge,o.discount,$2,$3,
+     select o.id,coalesce(o.paid_at,$4::timestamptz),coalesce(o.external_platform,o.channel),o.subtotal+o.fee+o.pos_surcharge,o.discount,$2,$3,
        case when count(i.id)=count(i.unit_cost) then sum(i.quantity*i.unit_cost)::integer end,
        sum(i.quantity)::integer,jsonb_agg(jsonb_build_object('name',i.name,'quantity',i.quantity,'amount',i.quantity*i.unit_price))
      from orders o join order_items i on i.order_id=o.id where o.id=$1 group by o.id
      on conflict(order_id) do nothing`,
-    [orderId, refunded, fee],
+    [orderId, refunded, fee, saleDate ?? null],
   );
 }
 
@@ -810,12 +810,27 @@ const posInput = z.object({
   collected: money,
   confirmedFee: money.optional(),
   percentBasisPoints: z.number().int().min(0).max(10000).optional(),
-  method: z.enum(["cash", "transfer", "card", "mercadopago"]),
+  method: z.enum(["cash", "transfer", "card", "mercadopago", "platform_external"]),
+  external: z.object({
+    platform: z.enum(platformIds),
+    folio: z.string().trim().regex(/^[a-z0-9][a-z0-9_-]{0,79}$/i).transform(value => value.toUpperCase()),
+    gross: money,
+    commission: money.optional(),
+  }).strict().optional(),
 }).strict();
 
 // mutate ya comprobó el rol y adquirió el bloqueo de comercio en esta transacción.
 export async function createPosSale(d: DB, raw: unknown, actor: string, canEditIncome: boolean) {
   const v = posInput.parse(raw);
+  const source = v.external;
+  requireState((v.method === "platform_external") === Boolean(source), "Revisa el origen y el método de liquidación.", 422);
+  if (source) {
+    requireState(v.confirmedFee === undefined && v.percentBasisPoints === undefined && v.collected === v.expectedSubtotal,
+      "Usa el importe bruto y la comisión de la plataforma.", 422);
+    requireState(source.commission === undefined || canEditIncome, "Solo ADMIN puede indicar la comisión de la plataforma.", 403);
+    requireState(source.commission === undefined || source.commission <= source.gross,
+      "La comisión no puede superar el importe bruto.", 422);
+  }
   requireState(v.confirmedFee === undefined || (v.method !== "cash" && v.confirmedFee <= v.collected),
     "Revisa la comisión confirmada para este cobro.", 422);
   requireState(canEditIncome || (v.collected === v.expectedSubtotal && v.percentBasisPoints === undefined),
@@ -829,35 +844,51 @@ export async function createPosSale(d: DB, raw: unknown, actor: string, canEditI
     requireState(previous.hash === hash, "Esta cuenta ya se cobró con otros datos.");
     return { ok: true, id: previous.id, number: previous.number };
   }
+  if (source) {
+    const [duplicate] = await d.query<{ number: number }>(
+      "select number from orders where external_platform=$1 and external_folio=$2", [source.platform, source.folio]);
+    if (duplicate) requireState(false, `El folio ${source.folio} ya está registrado en ${platformNames[source.platform]} (pedido #${duplicate.number}).`);
+  }
   const q = await quote(d, { items: v.items, mode: "pickup", expectedTotal: v.expectedSubtotal }, null, "pos");
   if (v.percentBasisPoints !== undefined)
     requireState(v.collected === q.subtotal - discountAmount(q.subtotal, v.percentBasisPoints / 100),
       "El descuento no corresponde al porcentaje indicado.", 422);
-  const discount = Math.max(0, q.subtotal - v.collected);
-  const surcharge = Math.max(0, v.collected - q.subtotal);
-  const [order] = await d.query<{ id: string; number: number }>(
+  const discount = source ? 0 : Math.max(0, q.subtotal - v.collected);
+  const surcharge = source ? 0 : Math.max(0, v.collected - q.subtotal);
+  const total = source?.gross ?? v.collected;
+  const origin = source ? platformNames[source.platform] : "Venta directa";
+  const [order] = await d.query<{ id: string; number: number; createdAt: Date }>(
     `insert into orders(token,request_key,request_hash,status,payment_status,mode,customer_name,phone,email,
-      address,postcode,delivery_references,notes,subtotal,fee,discount,pos_surcharge,total,channel,payment_gateway,pos_operator,paid_at,expires_at)
-     values($1,$2,$3,'preparing','manual','pickup',$4,'','','','','','',$5,0,$6,$7,$8,'pos','manual',$9,now(),now())
-     returning id,number`,
-    [randomBytes(32).toString("base64url"), key, hash, v.name || "Mostrador", q.subtotal, discount, surcharge, v.collected, actor],
+      address,postcode,delivery_references,notes,subtotal,fee,discount,pos_surcharge,total,channel,payment_gateway,pos_operator,
+      paid_at,expires_at,external_platform,external_folio)
+     values($1,$2,$3,'preparing',$10,'pickup',$4,'','','','','','',$5,0,$6,$7,$8,'pos','manual',$9,
+       case when $11::text is null then now() end,now(),$11,$12)
+     returning id,number,created_at as "createdAt"`,
+    [randomBytes(32).toString("base64url"), key, hash, v.name || (source ? origin : "Mostrador"),
+      source?.gross ?? q.subtotal, discount, surcharge, total, actor,
+      source ? "external_pending_settlement" : "manual", source?.platform ?? null, source?.folio ?? null],
   );
   await writeOrderItems(d, order.id, q);
-  await consumeReservations(d, order.id, "Venta directa");
+  await consumeReservations(d, order.id, origin);
   await d.query(
     `update order_item_units u set started_at=now(), ends_at=now()+interval '9 minutes'
      from order_items i where u.item_id=i.id and i.order_id=$1`, [order.id],
   );
-  const paymentId = "pos/" + order.id;
-  const fee = v.method === "cash" ? 0 : v.confirmedFee ?? null;
-  await d.query(
-    "insert into payments(id,order_id,amount,currency,status,method,fee,updated_at) values($1,$2,$3,'MXN','manual',$4,$5,now())",
-    [paymentId, order.id, v.collected, v.method, fee],
-  );
-  await d.query("update orders set settled_payment_id=$2 where id=$1", [order.id, paymentId]);
-  await recordOrderSale(d, order.id, 0, fee);
-  await queueDirectLabels(d, order.id);
+  if (source) {
+    await recordOrderSale(d, order.id, 0, source.commission ?? null, order.createdAt);
+  } else {
+    const paymentId = "pos/" + order.id;
+    const fee = v.method === "cash" ? 0 : v.confirmedFee ?? null;
+    await d.query(
+      "insert into payments(id,order_id,amount,currency,status,method,fee,updated_at) values($1,$2,$3,'MXN','manual',$4,$5,now())",
+      [paymentId, order.id, v.collected, v.method, fee],
+    );
+    await d.query("update orders set settled_payment_id=$2 where id=$1", [order.id, paymentId]);
+    await recordOrderSale(d, order.id, 0, fee);
+  }
+  if (source) await queueExternalPos(d, order.id);
+  else await queueDirectLabels(d, order.id);
   await d.query("insert into audit_logs(actor,action,entity) values($1,'pos.charge',$2)", [actor, order.id]);
   await signal(d, "staff", "kitchen", "public");
-  return { ok: true, ...order };
+  return { ok: true, id: order.id, number: order.number };
 }

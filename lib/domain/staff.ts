@@ -203,7 +203,7 @@ async function kds(d: DB, action: string, key: string, s: Settings) {
   }
   const o = list(
     await d.query<{ status: string; mode: string; channel: string; paid_at: string | null; external: boolean }>(
-      "select status,mode,channel,paid_at,payment_gateway='uber-sandbox' as external from orders where id=$1",
+      "select status,mode,channel,paid_at,((channel='uber' and payment_gateway='uber-sandbox') or (channel='pos' and external_platform is not null and payment_status='external_pending_settlement')) as external from orders where id=$1",
       [key],
     ),
   );
@@ -232,7 +232,7 @@ async function kds(d: DB, action: string, key: string, s: Settings) {
     key,
     to,
   ]);
-  if (o.external && to === "ready")
+  if (o.channel === "uber" && o.external && to === "ready")
     await d.query("update uber_sandbox_orders set ready_sync='pendiente' where local_id=$1",[key]);
   if (!o.external && (to === "ready" || to === "dispatched"))
     await orderNotify(
@@ -837,10 +837,11 @@ export async function mutate(
     "Permisos insuficientes.",
     403,
   );
-  if (action === "pos.income") requireState(role === "ADMIN", "Solo ADMIN puede editar el ingreso.", 403);
+  if (action === "pos.income" || action === "pos.externalCommission")
+    requireState(role === "ADMIN", "Solo ADMIN puede editar el ingreso o la comisión.", 403);
   return (await db()).tx(async (d) => {
     if (isCatalogCMS()) {
-      const posOperation = catalogPosEnabled() && (action === "pos.charge" || action === "pos.income" || (kitchenActions.has(action) && action !== "order.reprint"));
+      const posOperation = catalogPosEnabled() && (action === "pos.charge" || action === "pos.income" || action === "pos.externalCommission" || (kitchenActions.has(action) && action !== "order.reprint"));
       requireState(role !== "KITCHEN" || posOperation, "Permisos insuficientes.", 403);
       const editable = inventoryActions.has(action) || action.startsWith("product.") || ["settings.save","channel.presentation","channel.save","zone.save","promotion.save","recipe.save","sauce.save"].includes(action);
       requireState(editable || posOperation,"Esta operación requiere habilitar la cocina.",409);
@@ -861,6 +862,21 @@ export async function mutate(
           return { ok: true, id: requestId };
         }
       }
+    }
+    if (action === "pos.externalCommission") {
+      const v = z.object({id, previous: money.nullable(), commission: money}).strict().parse(payload);
+      const [sale] = await d.query<{gross: number; fee: number | null}>(
+        `select f.gross,f.fee from finance_sales f join orders o on o.id=f.order_id where o.id=$1
+          and o.channel='pos' and o.external_platform is not null and o.payment_status='external_pending_settlement'`, [v.id]);
+      requireState(sale && v.commission <= sale.gross, "Revisa la comisión del pedido externo.", 422);
+      requireState(sale.fee === v.previous, "La comisión cambió. Actualiza el pedido.");
+      if (sale.fee !== v.commission) {
+        const changed = await d.query("update finance_sales set fee=$2 where order_id=$1 returning id", [v.id, v.commission]);
+        requireState(changed.length === 1, "No se pudo guardar la comisión.", 403);
+        await d.query("insert into audit_logs(actor,action,entity) values($1,'pos.externalCommission',$2)", [actor, v.id]);
+        await signal(d, "staff");
+      }
+      return { ok: true, id: v.id };
     }
     if (action === "pos.income") {
       const v = z.object({id, previous: money, amount: money, reason: clean(300)}).strict().parse(payload);

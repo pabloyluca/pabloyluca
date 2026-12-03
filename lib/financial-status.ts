@@ -1,4 +1,5 @@
 export const financialStatus: Record<string, string> = {
+  external_pending_settlement: "Pendiente de liquidación de la plataforma",
   pending: "Pendiente de pago",
   processing: "Pago en procesamiento",
   approved: "Pagado",

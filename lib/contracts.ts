@@ -165,6 +165,7 @@ export interface Unit {
 }
 export interface KitchenOrder {
   channel?: string;
+  externalPos?: { platform: import("./sales-channels").PlatformId; folio: string } | null;
   uber?: { code:string; readyAt:string | null; source:string; readySync:string | null } | null;
   id: string;
   number: number;
@@ -268,6 +269,7 @@ export interface ChannelConfig {
   commission: number | null;
 }
 export interface AdminOrder extends KitchenOrder {
+  externalCommission?: number | null;
   incomeHistory?: {actor: string; date: string; previous: number; amount: number; reason: string}[];
   posReceipt?: { subtotal: number; discount: number; surcharge: number; method: PosMethod; operator: string } | null;
   total: number;
