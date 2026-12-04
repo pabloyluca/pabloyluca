@@ -7,12 +7,14 @@ import { money } from "./utils";
 
 export function ProductCard({
   product,
+  orderDisabled = false,
   surcharge,
   onOpen,
   onAdd = onOpen,
   stockIssue,
 }: {
   product: Product;
+  orderDisabled?: boolean;
   surcharge: number;
   stockIssue?: (quantity: number) => string;
   onOpen: (id: string, qty: number) => void;
@@ -67,7 +69,7 @@ export function ProductCard({
           <button
             type="button"
             className="pl-add"
-            disabled={!available}
+            disabled={orderDisabled || !available}
             onClick={() => onAdd(product.id, qty)}
             aria-label={`Agregar ${product.name}`}
           >

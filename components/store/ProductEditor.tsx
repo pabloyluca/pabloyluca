@@ -39,6 +39,7 @@ export function Stepper({
 
 export function ProductEditor({
   product,
+  orderDisabled = false,
   surcharge,
   initial,
   editing,
@@ -47,6 +48,7 @@ export function ProductEditor({
   stockIssue,
 }: {
   product: Product;
+  orderDisabled?: boolean;
   surcharge: number;
   initial: CartLine;
   editing: boolean;
@@ -168,7 +170,7 @@ export function ProductEditor({
           <button
             className="pl-primary"
             type="button"
-            disabled={stockIssue ? !!issue : !allowed}
+            disabled={orderDisabled || (stockIssue ? !!issue : !allowed)}
             onClick={() => onSave(line)}
           >
             <ShoppingBag size={17} />

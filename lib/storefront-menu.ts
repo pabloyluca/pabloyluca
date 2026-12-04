@@ -18,8 +18,7 @@ export async function storefrontMenu(): Promise<Menu> {
     } as Menu;
   }
   const menu = await getMenu();
-  if (isCatalogCMS())
-    return { ...menu, settings: { ...menu.settings, open: false } };
+  if (isCatalogCMS()) return menu;
   const cfg = await paymentSettings(await db());
   const simulated = simulator();
   const taking =
@@ -30,7 +29,6 @@ export async function storefrontMenu(): Promise<Menu> {
     settings: {
       ...menu.settings,
       directEnabled: taking,
-      open: menu.settings.open && taking,
     },
   };
 }

@@ -19,7 +19,7 @@ export function api(fn: (req: Request) => Promise<Response>) {
       if (isCatalogCMS()) {
         const { pathname } = new URL(request.url);
         if (pathname.startsWith("/api/pagos/") || ["/api/checkout", "/api/sandbox/payment", "/api/webhooks/mercadopago", "/api/jobs"].includes(pathname)) {
-          return json({ error: "La cocina está cerrada." }, 503);
+          return json({ error: "El cobro en línea está cerrado." }, 503);
         }
       }
       if (isPublicCatalog()) {

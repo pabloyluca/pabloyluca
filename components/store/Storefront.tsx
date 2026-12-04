@@ -42,9 +42,11 @@ function KitchenBadge({ open }: { open: boolean }) {
 export function Storefront({
   initial,
   sandbox,
+  catalogOnly,
 }: {
   initial: Menu;
   sandbox: boolean;
+  catalogOnly: boolean;
 }) {
   const [menu, setMenu] = useState(initial);
   const [cart, setCart] = useState<CartLine[]>([]);
@@ -110,6 +112,7 @@ export function Storefront({
   const products = menu.products
     .filter((p) => !p.archived)
     .sort((a, b) => a.position - b.position);
+  const canOrder = menu.settings.open && menu.settings.directEnabled !== false;
   const selected = products.find((p) => p.id === editor?.id);
   const zones = menu.zones.filter((z) => z.enabled);
   const postcodeZones = zones.filter((z) => z.postcodes.includes(postcode));
@@ -301,6 +304,7 @@ export function Storefront({
               <ProductCard
                 key={product.id}
                 product={product}
+                orderDisabled={!canOrder}
                 surcharge={menu.settings.veganSurcharge ?? 0}
                 onOpen={(id, quantity) => setEditor({ id, quantity })}
               />
@@ -364,6 +368,7 @@ export function Storefront({
         <ProductEditor
           key={`${editor.id}:${editor.index ?? "new"}`}
           product={selected}
+          orderDisabled={!canOrder}
           surcharge={menu.settings.veganSurcharge ?? 0}
           initial={
             editor.index !== undefined
@@ -384,6 +389,7 @@ export function Storefront({
         <Cart
           menu={menu}
           sandbox={sandbox}
+          catalogOnly={catalogOnly}
           cart={cart}
           online={online}
           onClose={() => setOpenCart(false)}

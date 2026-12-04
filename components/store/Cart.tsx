@@ -29,6 +29,7 @@ interface Props {
   onEdit: (index: number) => void;
   onRemove: (index: number) => void;
   sandbox: boolean;
+  catalogOnly: boolean;
   refresh: () => void;
   online: boolean;
 }
@@ -39,6 +40,7 @@ export function Cart({
   onEdit,
   onRemove,
   sandbox,
+  catalogOnly,
   refresh,
   online,
 }: Props) {
@@ -77,6 +79,7 @@ export function Cart({
   });
   const delivery = menu.settings.delivery && menu.zones.some((z) => z.enabled);
   const blocked =
+    (catalogOnly && step === "checkout") ||
     !menu.settings.open ||
     menu.settings.directEnabled === false ||
     !cart.length ||
@@ -558,11 +561,13 @@ export function Cart({
               <p className="pl-danger" role="status">
                 {!online
                   ? "Sin conexión. Recupera la red para continuar."
-                  : menu.settings.directEnabled === false ? "El canal de pedidos directos está cerrado." : !menu.settings.open
+                  : !menu.settings.open
                     ? "La cocina está cerrada. Conservaremos tu carrito."
-                    : invalid
-                      ? "Revisa los productos que cambiaron antes de continuar."
-                      : "La cocina todavía no tiene modalidades de entrega activas."}
+                    : catalogOnly || menu.settings.directEnabled === false
+                      ? "El canal de pedidos directos está cerrado."
+                      : invalid
+                        ? "Revisa los productos que cambiaron antes de continuar."
+                        : "La cocina todavía no tiene modalidades de entrega activas."}
               </p>
             )}
             {error && (

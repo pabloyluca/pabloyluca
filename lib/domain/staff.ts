@@ -843,8 +843,8 @@ export async function mutate(
     if (isCatalogCMS()) {
       const posOperation = catalogPosEnabled() && (action === "pos.charge" || action === "pos.income" || action === "pos.externalCommission" || (kitchenActions.has(action) && (action !== "order.reprint" || role !== "KITCHEN")));
       requireState(role !== "KITCHEN" || posOperation, "Permisos insuficientes.", 403);
-      const editable = inventoryActions.has(action) || action.startsWith("product.") || ["settings.save","channel.presentation","channel.save","zone.save","promotion.save","recipe.save","sauce.save"].includes(action);
-      requireState(editable || posOperation,"Esta operación requiere habilitar la cocina.",409);
+      const editable = inventoryActions.has(action) || action.startsWith("product.") || ["expense.create","sale.create","settings.save","channel.presentation","channel.save","zone.save","promotion.save","recipe.save","sauce.save"].includes(action);
+      requireState(editable || posOperation,"Operación no disponible en este entorno.",409);
       await d.query("select set_config('pl.staff_id', $1, true)",[id.parse(actor)]);
       if (catalogPosEnabled() && action === "settings.save")
         await d.query("select set_config('pl.pos_settings','on',true)");
