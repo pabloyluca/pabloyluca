@@ -1,4 +1,4 @@
-import { isSandbox, usesLocalData } from "../mode";
+import { isCatalogCMS, isSandbox, usesLocalData } from "../mode";
 import { HttpError } from "../errors";
 import type { DB } from "../db";
 
@@ -15,29 +15,42 @@ export function simulator() {
 }
 export function gateway() {
   if (simulator()) return "simulator";
-  const env = process.env.MP_ENVIRONMENT;
+  const env = process.env.MP_ENVIRONMENT ?? (isCatalogCMS() ? "production" : undefined);
   if (!["test", "production"].includes(env || ""))
     throw new HttpError(503, "Configura el entorno de Mercado Pago.");
   return env === "test" ? "test" : "production";
 }
-export function configuration(write = false) {
+export function webCheckoutFlow() {
+  const value = process.env.MP_CHECKOUT_FLOW || "bricks";
+  if (value !== "bricks" && value !== "pro")
+    throw new HttpError(503, "Configura el tipo de checkout de Mercado Pago.");
+  return value;
+}
+export function configuration(write = false, needsPublicKey = false) {
   const env = gateway();
   const prod = env === "production";
   const prefix = prod ? "MP_PROD_" : "MP_TEST_";
-  const publicKey = process.env[prefix + "PUBLIC_KEY"],
-    token = process.env[prefix + "ACCESS_TOKEN"];
-  const collector = process.env[prefix + "COLLECTOR_ID"],
+  const publicKey = process.env[prefix + "PUBLIC_KEY"]?.trim(),
+    token = process.env[prefix + "ACCESS_TOKEN"]?.trim();
+  const collector = process.env[prefix + "COLLECTOR_ID"]?.trim(),
     secret = process.env[prefix + "WEBHOOK_SECRET"];
-  const origin = process.env.APP_URL;
+  const origin = prod && isCatalogCMS() ? "https://www.pabloyluca.com" : process.env.APP_URL;
+  if (prod && isCatalogCMS() && (process.env.VERCEL_ENV !== "production" ||
+      webCheckoutFlow() !== "bricks"))
+    throw new HttpError(503, "Verifica el entorno de venta directa.");
+  if (!prod && write && needsPublicKey && publicKey?.startsWith("TEST-") && token?.startsWith("APP_USR-"))
+    throw new HttpError(503, "Las credenciales de prueba de Payment Brick no corresponden al mismo entorno de tarjetas.");
   if (
     env === "simulator" ||
     !token ||
+    /\s/.test(token) ||
+    (publicKey && /\s/.test(publicKey)) ||
     !secret ||
     !collector ||
-    (process.env.MP_CHECKOUT_FLOW === "bricks" && !publicKey) ||
+    (needsPublicKey && !publicKey) ||
     !origin?.startsWith("https://") ||
     (prod &&
-      (process.env.COMMERCE_MODE !== "live" ||
+      ((process.env.COMMERCE_MODE !== "live" && !isCatalogCMS()) ||
         process.env.VERCEL_ENV === "preview" ||
         process.env.VERCEL_ENV === "development" ||
         (write && process.env.ENABLE_REAL_PAYMENTS !== "true"))) ||
@@ -92,6 +105,12 @@ export async function checkTakingPayments(d: DB) {
   if (!cfg.enabled || (!cfg.credit && !cfg.debit))
     throw new HttpError(409, "Mercado Pago está desactivado.");
   if (!duringService(cfg))
-    throw new HttpError(409, "La cocina está fuera del horario de pedidos.");
+    throw new HttpError(409, scheduleMessage(cfg));
   return cfg;
+}
+
+export function scheduleMessage(cfg: PaymentSettings) {
+  return cfg.opens && cfg.closes
+    ? `Fuera del horario de pago en línea (${cfg.opens}–${cfg.closes}, hora de Cancún).`
+    : "El horario de pago en línea está pendiente de configuración.";
 }

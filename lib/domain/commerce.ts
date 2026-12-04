@@ -1,10 +1,10 @@
 import { queueDirectLabels } from "./label-jobs";
-import { checkTakingPayments, gateway, simulator } from "../integrations/mp-config";
+import { checkTakingPayments, gateway, simulator, webCheckoutFlow } from "../integrations/mp-config";
 import { platformIds, platformNames, storefrontChannels } from "../sales-channels";
 import { discountAmount } from "../price";
 import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
-import { db, type DB } from "../db";
+import { db, webDb, type DB } from "../db";
 import type {
   CheckoutInput,
   CheckoutResult,
@@ -73,13 +73,13 @@ const project = (d: DB, idValue: string) =>
     ])
     .then(list);
 export async function getOrderForPayment(idValue: string) {
-  return project(await db(), id.parse(idValue));
+  return project(await webDb(), id.parse(idValue));
 }
 export async function getPendingByToken(token: string) {
   if (!/^[\w-]{40,80}$/.test(token)) return null;
   return list(
     await (
-      await db()
+      await webDb()
     ).query<CheckoutResult>(`select ${fields} from orders where token=$1`, [
       token,
     ]),
@@ -89,7 +89,7 @@ export async function tracking(token: string) {
   if (!/^[\w-]{40,80}$/.test(token)) return null;
   return list(
     await (
-      await db()
+      await webDb()
     ).query<Tracking>(
       `select number,checkout_flow as flow,estimated_at as "estimatedAt",case when status='pending' and expires_at<=now() then 'cancelled' else status end as status,mode,
       case when status='pending' and expires_at<=now() and payment_status='pending' then 'expired' else payment_status end as "paymentStatus",
@@ -141,7 +141,7 @@ export async function expire(d: DB) {
   return expired.length;
 }
 export async function expireReservations() {
-  return (await db()).tx(async (d) => {
+  return (await webDb()).tx(async (d) => {
     await lock(d);
     return expire(d);
   });
@@ -366,7 +366,7 @@ export async function checkout(
   const hash = createHash("sha256")
     .update(JSON.stringify(channel === "store" ? v : { channel, order: v }))
     .digest("hex");
-  return (await db()).tx(async (d) => {
+  return (await webDb()).tx(async (d) => {
     await lock(d);
     await expire(d);
     const existing = list(
@@ -411,7 +411,7 @@ export async function checkout(
           gateway(),
           v.zoneId ?? null,
           v.promoCode ?? null,
-          channel === "store" && process.env.MP_CHECKOUT_FLOW !== "bricks" ? "pro" : "bricks",
+          channel === "store" ? webCheckoutFlow() : "bricks",
           (v.mode === "pickup" ? s.pickupMinutes : s.deliveryMinutes) || null,
         ],
       )
@@ -516,7 +516,7 @@ async function recordOrderSale(d: DB, orderId: string, refunded: number, fee: nu
 export async function applyPayment(raw: PaymentUpdate) {
   const v = eventSchema.parse(raw);
   requireState((v.refunded ?? 0) <= v.amount, "Reembolso inválido.", 422);
-  return (await db()).tx(async (d) => {
+  return (await webDb()).tx(async (d) => {
     await lock(d);
     await expire(d);
     const o = list(
@@ -704,7 +704,7 @@ export async function applyPayment(raw: PaymentUpdate) {
           [o.id, v.paymentId],
         );
         await recordOrderSale(d, o.id, refunded, v.fee ?? null);
-        if (o.checkout_flow === "pro") await queueDirectLabels(d, o.id);
+        if (o.checkout_flow === "bricks" || o.checkout_flow === "pro") await queueDirectLabels(d, o.id);
         await orderNotify(
           d,
           s,
@@ -762,7 +762,7 @@ export async function applyPayment(raw: PaymentUpdate) {
       await d.query("update orders set payment_status=$2,updated_at=now() where id=$1", [o.id, v.status]);
     } else {
       await release(d, o.id);
-      if (o.checkout_flow === "pro") await d.query(
+      if (o.checkout_flow === "bricks" || o.checkout_flow === "pro") await d.query(
         "update sandbox_label_jobs set state='cancelled' where order_id=$1 and state in ('queued','leased')", [o.id]);
       const terminal = ["refunded", "charged_back"].includes(v.status);
       // Cooked food is never put back into usable stock automatically.

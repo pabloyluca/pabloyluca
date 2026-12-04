@@ -18,7 +18,9 @@ export function api(fn: (req: Request) => Promise<Response>) {
     try {
       if (isCatalogCMS()) {
         const { pathname } = new URL(request.url);
-        if (pathname.startsWith("/api/pagos/") || ["/api/checkout", "/api/sandbox/payment", "/api/webhooks/mercadopago", "/api/jobs"].includes(pathname)) {
+        const newPayment = pathname === "/api/checkout" || pathname === "/api/pagos/tarjeta";
+        if ((newPayment && process.env.ENABLE_REAL_PAYMENTS !== "true") ||
+            ["/api/pagos/preferencia", "/api/sandbox/payment", "/api/jobs"].includes(pathname)) {
           return json({ error: "El cobro en línea está cerrado." }, 503);
         }
       }

@@ -165,7 +165,7 @@ async function kds(d: DB, action: string, key: string, s: Settings) {
         [key],
       ),
     );
-    requireState(u && (!isCatalogCMS() || u.channel === "pos"), "Unidad inexistente.", 404);
+    requireState(u && (!isCatalogCMS() || ["pos", "store"].includes(u.channel)), "Unidad inexistente.", 404);
     requireState(
       ["preparing", "baking"].includes(u.order_status),
       "Acepta el pedido antes de manejar el horno.",
@@ -207,7 +207,7 @@ async function kds(d: DB, action: string, key: string, s: Settings) {
       [key],
     ),
   );
-  requireState(o && (!isCatalogCMS() || o.channel === "pos") && (o.paid_at || o.external), "Pedido de cocina inexistente.", 404);
+  requireState(o && (!isCatalogCMS() || ["pos", "store"].includes(o.channel)) && (o.paid_at || o.external), "Pedido de cocina inexistente.", 404);
   const transition: Record<string, [string[], string]> = {
     "order.accept": [["confirmed"], "preparing"],
     "order.ready": [["preparing", "baking"], "ready"],

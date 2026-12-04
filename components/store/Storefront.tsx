@@ -42,11 +42,9 @@ function KitchenBadge({ open }: { open: boolean }) {
 export function Storefront({
   initial,
   sandbox,
-  catalogOnly,
 }: {
   initial: Menu;
   sandbox: boolean;
-  catalogOnly: boolean;
 }) {
   const [menu, setMenu] = useState(initial);
   const [cart, setCart] = useState<CartLine[]>([]);
@@ -107,6 +105,15 @@ export function Storefront({
       return () => window.clearTimeout(id);
     }
   }, [toast]);
+  // Un cambio de horario no genera una notificación de inventario.
+  useEffect(() => {
+    if (!openCart || !menu.settings.open) return;
+    refresh();
+    const timer = window.setInterval(() => {
+      if (!document.hidden) refresh();
+    }, 60000);
+    return () => window.clearInterval(timer);
+  }, [openCart, menu.settings.open, refresh]);
   const count = cart.reduce((s, i) => s + i.quantity, 0);
   const total = cart.reduce((s, i) => s + i.quantity * linePrice(menu, i), 0);
   const products = menu.products
@@ -389,7 +396,6 @@ export function Storefront({
         <Cart
           menu={menu}
           sandbox={sandbox}
-          catalogOnly={catalogOnly}
           cart={cart}
           online={online}
           onClose={() => setOpenCart(false)}

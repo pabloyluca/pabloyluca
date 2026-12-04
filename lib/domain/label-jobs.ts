@@ -100,7 +100,7 @@ export async function queueDirectLabels(d: DB, orderId: string) {
             o.number,coalesce(o.external_folio,'#'||o.number) as external,coalesce(o.paid_at,o.created_at) as date,
             i.name,i.quantity,i.cheese,i.removed,i.note
      from orders o join order_items i on i.order_id=o.id where o.id=$1 and (
-       (o.paid_at is not null and ((o.channel='store' and o.checkout_flow='pro' and o.status='confirmed' and o.payment_status='approved')
+       (o.paid_at is not null and ((o.channel='store' and o.checkout_flow in ('bricks','pro') and o.status='confirmed' and o.payment_status='approved')
          or (o.channel='pos' and o.payment_status='manual')))
        or (o.channel='pos' and o.external_platform is not null and o.payment_status='external_pending_settlement')) order by i.id`,
     [orderId, process.env.COMMERCE_MODE === "live" || catalogPosEnabled()]);

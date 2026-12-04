@@ -93,6 +93,7 @@ export function TrackingView({
     };
   }, [order?.attempt, order?.paymentStatus, online, token, refresh]);
   const cancelReason: Record<string, string> = {
+    not_created: "Mercado Pago no pudo iniciar el pago. La reserva quedó liberada.",
     rejected:
       "El proveedor rechazó el pago. Puedes volver al menú para intentarlo de nuevo.",
     expired: "La reserva venció antes de confirmar el pago.",

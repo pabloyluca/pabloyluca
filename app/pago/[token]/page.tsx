@@ -1,5 +1,5 @@
 import { notFound, redirect } from "next/navigation";
-import { db } from "@/lib/db";
+import { webDb as db } from "@/lib/db";
 import { getPendingByToken } from "@/lib/domain";
 import {
   configuration,
@@ -7,7 +7,7 @@ import {
   paymentSettings,
 } from "@/lib/integrations/mp-config";
 import { MercadoBrick } from "@/components/store/MercadoBrick";
-import { isCatalogCMS, isPublicCatalog, isVisualPreview } from "@/lib/mode";
+import { isPublicCatalog, isVisualPreview } from "@/lib/mode";
 import "@/styles/store.css";
 export const dynamic = "force-dynamic";
 export const metadata = {
@@ -24,7 +24,7 @@ export default async function PaymentPage({
 }: {
   params: Promise<{ token: string }>;
 }) {
-  if (isCatalogCMS() || isPublicCatalog() || isVisualPreview()) notFound();
+  if (isPublicCatalog() || isVisualPreview()) notFound();
   const { token } = await params,
     o = await getPendingByToken(token);
   if (!o) notFound();
@@ -103,7 +103,7 @@ export default async function PaymentPage({
         ) : active ? (
           <>
             <MercadoBrick
-              publicKey={configuration().publicKey}
+              publicKey={configuration(true, true).publicKey}
               token={token}
               amount={o.total / 100}
               email={info.email}

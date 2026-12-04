@@ -2,7 +2,7 @@ import { z } from "zod";
 import { createHash } from "node:crypto";
 import { HttpError } from "../errors";
 import type { PaymentUpdate } from "../contracts";
-import { validSignature } from "./signature";
+import { validateSignature, SignatureError } from "./signature";
 export const endpoint = "https://api.mercadopago.com";
 function cents(v: unknown) {
   if (
@@ -23,17 +23,14 @@ export async function readVerifiedPayment(
 ): Promise<PaymentUpdate | null> {
   const url = new URL(req.url),
     id = url.searchParams.get("data.id");
-  if (
-    !id ||
-    !/^\d{1,30}$/.test(id) ||
-    !validSignature({
-      header: req.headers.get("x-signature"),
-      requestId: req.headers.get("x-request-id"),
-      dataId: id,
-      secret: cfg.secret,
-    })
-  )
-    throw new HttpError(401, "Firma inválida.");
+  if (!id || !/^\d{1,30}$/.test(id) || url.searchParams.getAll("data.id").length !== 1)
+    throw new SignatureError("recurso");
+  validateSignature({
+    header: req.headers.get("x-signature"),
+    requestId: req.headers.get("x-request-id"),
+    dataId: id,
+    secret: cfg.secret,
+  });
   if (
     url.searchParams.get("type") &&
     url.searchParams.get("type") !== "payment"

@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { db } from "../db";
+import { webDb as db } from "../db";
 import { getOrderForPayment } from "../domain/commerce";
 import { lock, requireState } from "../domain/common";
 import { applyPayment, renewPaymentReservation } from "../domain/commerce";
@@ -10,6 +10,7 @@ import {
   gateway,
   paymentSettings,
   simulator,
+  webCheckoutFlow,
 } from "./mp-config";
 import {
   endpoint,
@@ -18,8 +19,8 @@ import {
   retrievePayment,
 } from "./mp-protocol";
 
-export function checkPaymentSetup() {
-  if (!simulator()) configuration(true);
+export function checkPaymentSetup(channel: "store" | "whatsapp") {
+  if (!simulator()) configuration(true, channel !== "store" || webCheckoutFlow() === "bricks");
 }
 export async function verifiedPayment(req: Request) {
   return readVerifiedPayment(req, configuration());
@@ -31,6 +32,37 @@ export { applyPayment as recordPayment };
 let verifiedSeller:
   | { token: string; collector: string; prod: boolean; until: number }
   | undefined;
+async function sellerIdentity(cfg: ReturnType<typeof configuration>) {
+  const r = await fetch(endpoint + "/users/me", {
+    headers: { Authorization: "Bearer " + cfg.token },
+    signal: AbortSignal.timeout(9000),
+    cache: "no-store",
+  });
+  const data = r.ok ? await r.json() : null;
+  const id = String(data?.id ?? "");
+  return {
+    httpStatus: r.status,
+    id: /^\d{1,22}$/.test(id) ? id : null,
+    mexican: data ? data.site_id === "MLM" : null,
+    testUser: Array.isArray(data?.tags) ? data.tags.includes("test_user") : null,
+  };
+}
+// Exclusivo del chequeo autenticado de administración. Devuelve metadatos, nunca las claves.
+export async function paymentConnectionIdentity() {
+  const cfg = configuration();
+  const prefix = cfg.prod ? "MP_PROD_" : "MP_TEST_";
+  const family = (key: string) => key.startsWith("TEST-") ? "TEST" : key.startsWith("APP_USR-") ? "APP_USR" : "otra";
+  const seller = await sellerIdentity(cfg);
+  return {
+    environment: cfg.prod ? "production" : "test",
+    publicKeyFamily: family(cfg.publicKey),
+    accessTokenFamily: family(cfg.token),
+    tokenTrimmed: process.env[prefix + "ACCESS_TOKEN"] !== cfg.token,
+    publicKeyTrimmed: (process.env[prefix + "PUBLIC_KEY"] ?? "") !== cfg.publicKey,
+    seller,
+    collectorMatches: seller.id === null ? null : seller.id === cfg.collector,
+  };
+}
 async function verifySellerEnvironment(cfg: ReturnType<typeof configuration>) {
   if (!cfg.prod && cfg.token.startsWith("TEST-")) return;
   if (
@@ -40,19 +72,11 @@ async function verifySellerEnvironment(cfg: ReturnType<typeof configuration>) {
     verifiedSeller.until > Date.now()
   )
     return;
-  const r = await fetch(endpoint + "/users/me", {
-    headers: { Authorization: "Bearer " + cfg.token },
-    signal: AbortSignal.timeout(9000),
-    cache: "no-store",
-  });
-  if (!r.ok)
+  const seller = await sellerIdentity(cfg);
+  if (seller.httpStatus !== 200)
     throw new HttpError(503, "No se pudo verificar la cuenta vendedora.");
-  const seller = await r.json();
   requireState(
-    String(seller.id) === cfg.collector &&
-      seller.site_id === "MLM" &&
-      Array.isArray(seller.tags) &&
-      seller.tags.includes("test_user") === !cfg.prod,
+    seller.id === cfg.collector && seller.mexican && seller.testUser === !cfg.prod,
     "La cuenta vendedora debe coincidir con el comercio mexicano y el entorno configurados.",
     503,
   );
@@ -215,13 +239,27 @@ interface Attempt {
   order_id: string;
   payment_id: string | null;
   flow: string;
+  error: string | null;
+}
+async function releaseUncreatedPayment(orderId: string) {
+  await (await db()).tx(async tx => {
+    await lock(tx);
+    const changed = await tx.query(
+      `update orders set status='cancelled',payment_status='not_created',updated_at=now()
+       where id=$1 and paid_at is null and checkout_flow='bricks'
+         and status in ('pending','cancelled') and payment_status<>'not_created'
+         and not exists(select 1 from payments where order_id=$1)
+       returning id`, [orderId]);
+    if (changed.length)
+      await tx.query("update inventory_reservations set status='released' where order_id=$1 and status='held'", [orderId]);
+  });
 }
 export async function reconcileAttempt(orderId: string, force = false) {
   const d = await db();
   const [attempt] = await d.query<Attempt>(
     `update mp_attempts a set checked_at=now()
     from orders o where a.order_id=o.id and o.payment_gateway=$2 and o.id=$1
-    and ($3 or checked_at is null or checked_at < now()-interval '10 seconds') returning a.order_id,a.payment_id,o.checkout_flow as flow`,
+    and ($3 or checked_at is null or checked_at < now()-interval '10 seconds') returning a.order_id,a.payment_id,a.error,o.checkout_flow as flow`,
     [orderId, gateway(), force],
   );
   if (!attempt) return;
@@ -232,6 +270,10 @@ export async function reconcileAttempt(orderId: string, force = false) {
     );
     if (!r.ok) throw new HttpError(503, "Conciliación pendiente.");
     const { results } = await r.json();
+    if (attempt.flow === "bricks" && !id && Array.isArray(results) && !results.length &&
+        /^Mercado Pago HTTP (400|401|403|422)\b/.test(attempt.error ?? "")) {
+      await releaseUncreatedPayment(orderId);
+    }
     for (const item of results || []) {
       const event = await retrievePayment(String(item.id), configuration());
       requireState(
@@ -251,7 +293,7 @@ export async function reconcileAttempt(orderId: string, force = false) {
 }
 export async function submitCard(token: string, raw: unknown) {
   const form = cardForm.parse(raw);
-  const cfg = configuration(true);
+  const cfg = configuration(true, true);
   const d = await db();
   const [order] = await d.query<{
     id: string;
@@ -269,9 +311,7 @@ export async function submitCard(token: string, raw: unknown) {
     "Pedido desconocido.",
     404,
   );
-  const method = (await accountMethods()).find(
-    (m) => m.id === form.payment_method_id && m.status === "active",
-  );
+  const methods = await accountMethods();
   const acquired = await d.tx(async (tx) => {
     await lock(tx);
     if (
@@ -292,8 +332,10 @@ export async function submitCard(token: string, raw: unknown) {
     );
     const settings = await paymentSettings(tx);
     requireState(
-      (method?.payment_type_id === "credit_card" && settings.credit) ||
-        (method?.payment_type_id === "debit_card" && settings.debit),
+      methods.some(m => m.id === form.payment_method_id && m.status === "active" && (
+        (m.payment_type_id === "credit_card" && settings.credit) ||
+        (m.payment_type_id === "debit_card" && settings.debit)
+      )),
       "Este medio de pago está desactivado.",
       422,
     );
@@ -313,6 +355,7 @@ export async function submitCard(token: string, raw: unknown) {
     return;
   }
   // La reserva del intento se confirma antes del POST. Un reinicio solo permite consultar el recurso.
+  let failure = "Revisar respuesta del proveedor";
   try {
     const response = await providerRequest(
       "/v1/payments",
@@ -324,7 +367,7 @@ export async function submitCard(token: string, raw: unknown) {
           external_reference: order.id,
           description: "Pablo & Luca · Pedido #" + order.number,
           token: form.token,
-          payment_method_id: method!.id,
+          payment_method_id: form.payment_method_id,
           issuer_id: form.issuer_id || undefined,
           installments: 1,
           payer: {
@@ -334,25 +377,26 @@ export async function submitCard(token: string, raw: unknown) {
               : undefined,
           },
           three_d_secure_mode: "optional",
-          notification_url: cfg.origin + "/api/webhooks/mercadopago",
+          ...(cfg.prod ? { notification_url: cfg.origin + "/api/webhooks/mercadopago?source_news=webhooks" } : {}),
         }),
       },
       true,
     );
     if (!response.ok) {
+      const details = await response.json().catch(() => null);
+      const code = String(details?.cause?.[0]?.code ?? "");
+      failure = "Mercado Pago HTTP " + response.status + (/^[a-zA-Z0-9_-]{1,48}$/.test(code) ? " (" + code + ")" : "");
+      const commonErrors = ["Unauthorized use of live credentials", "Invalid access token", "Invalid users involved", "Payer.email must be a valid email"];
+      const publicReason = commonErrors.find(reason =>
+        [details?.message, details?.cause?.[0]?.description].some(value =>
+          typeof value === "string" && value.toLowerCase().includes(reason.toLowerCase())));
+      if (publicReason) failure += " · " + publicReason;
+      const requestId = response.headers.get("x-request-id");
+      if (requestId && z.uuid().safeParse(requestId).success)
+        failure += " · solicitud " + requestId;
       // Sólo una validación definitiva del proveedor permite liberar el intento sin pago.
-      if (response.status === 400 || response.status === 422) {
-        await d.tx(async (tx) => {
-          await lock(tx);
-          await tx.query(
-            "update orders set status='cancelled',payment_status='rejected',updated_at=now() where id=$1 and status='pending' and paid_at is null",
-            [order.id],
-          );
-          await tx.query(
-            "update inventory_reservations set status='released' where order_id=$1 and status='held' and exists(select 1 from orders where id=$1 and status='cancelled')",
-            [order.id],
-          );
-        });
+      if ([400, 401, 403, 422].includes(response.status)) {
+        await releaseUncreatedPayment(order.id);
       }
       throw new HttpError(502, "No se pudo completar el pago.");
     }
@@ -366,8 +410,8 @@ export async function submitCard(token: string, raw: unknown) {
     await applyPayment(event);
   } catch {
     await d.query(
-      "update mp_attempts set error='Revisar respuesta del proveedor' where order_id=$1",
-      [order.id],
+      "update mp_attempts set error=$2 where order_id=$1",
+      [order.id, failure],
     );
     // La pantalla de seguimiento recupera pagos aunque se pierda la respuesta HTTP.
   }

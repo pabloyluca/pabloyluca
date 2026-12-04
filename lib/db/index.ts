@@ -142,3 +142,18 @@ export function db(): Promise<Store> {
   });
   return globalThis.pabloDb;
 }
+
+// Postgres comparte el pool entre solicitudes. El contexto web sólo dura la transacción.
+export async function webDb(): Promise<Pick<Store, "query" | "tx">> {
+  const store = await db();
+  if (process.env.COMMERCE_MODE !== "catalog-cms") return store;
+  const tx = <T>(fn: (d: DB) => Promise<T>) => store.tx(async d => {
+    await d.query("set local role pl_web_checkout");
+    return fn(d);
+  });
+  return {
+    tx,
+    query: <T extends object>(sql: string, values?: unknown[]) =>
+      tx(d => d.query<T>(sql, values)),
+  };
+}

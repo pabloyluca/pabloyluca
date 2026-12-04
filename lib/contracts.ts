@@ -83,6 +83,7 @@ export interface Promotion {
   enabled: boolean;
 }
 export interface Menu {
+  paymentNotice?: string;
   commercial?: import("./sales-channels").StorefrontChannels;
   products: Product[];
   settings: Pick<

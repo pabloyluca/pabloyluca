@@ -71,7 +71,7 @@ export async function createOrder(
   idempotencyKey: string,
   channel: "store" | "whatsapp" = "whatsapp",
 ) {
-  checkPaymentSetup();
+  checkPaymentSetup(channel);
   return checkout(input, idempotencyKey, channel);
 }
 export { createPaymentPreference } from "../integrations/mercadopago";

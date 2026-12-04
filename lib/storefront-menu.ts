@@ -4,11 +4,11 @@ import published from "./published-menu.json";
 import {
   paymentSettings,
   simulator,
-  duringService,
+  duringService, configuration, scheduleMessage, webCheckoutFlow,
 } from "./integrations/mp-config";
-import { db } from "./db";
+import { webDb as db } from "./db";
 import { getMenu } from "./domain";
-import { isCatalogCMS, isPublicCatalog, isVisualPreview } from "./mode";
+import { isPublicCatalog, isVisualPreview } from "./mode";
 
 export async function storefrontMenu(): Promise<Menu> {
   if (isPublicCatalog() || isVisualPreview()) {
@@ -18,17 +18,17 @@ export async function storefrontMenu(): Promise<Menu> {
     } as Menu;
   }
   const menu = await getMenu();
-  if (isCatalogCMS()) return menu;
-  const cfg = await paymentSettings(await db());
   const simulated = simulator();
-  const taking =
-    (menu.settings.directEnabled ?? simulated) &&
-    ((simulated && !cfg.opens) || (cfg.enabled && duringService(cfg)));
-  return {
-    ...menu,
-    settings: {
-      ...menu.settings,
-      directEnabled: taking,
-    },
-  };
+  const settings = { ...menu.settings, directEnabled: menu.settings.directEnabled ?? simulated };
+  const result = { ...menu, settings };
+  if (!settings.directEnabled) return result;
+  const unavailable = "El pago en línea aún no está habilitado.";
+  if (!simulated) {
+    try { configuration(true, webCheckoutFlow() === "bricks"); }
+    catch { return { ...result, paymentNotice: unavailable }; }
+  }
+  const cfg = await paymentSettings(await db());
+  if (simulated && !cfg.opens) return result;
+  if (!cfg.enabled || (!cfg.credit && !cfg.debit)) return { ...result, paymentNotice: unavailable };
+  return duringService(cfg) ? result : { ...result, paymentNotice: scheduleMessage(cfg) };
 }
