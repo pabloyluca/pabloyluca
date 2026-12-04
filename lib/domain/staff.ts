@@ -14,6 +14,7 @@ import {
   convert,
   DomainError,
   dough,
+  doughRefresh,
   expenses,
   id,
   identifier,
@@ -66,6 +67,7 @@ async function readAdmin(d: DB): Promise<AdminData> {
   return {
     uberReviews: ["sandbox","online-sandbox"].includes(process.env.COMMERCE_MODE || "")
       ? await d.query<{id:string;code:string|null;issue:string}>("select external_id as id,display_id as code,issue from uber_sandbox_orders where state='review' order by created_at desc limit 50") : [],
+    doughRefreshMs: await doughRefresh(d),
     purchases: await purchases(d),
     settings: config,
     products: await products(d, false, config.limitDough),
@@ -658,6 +660,50 @@ async function inventory(d: DB, action: string, raw: unknown, s: Settings) {
     });
   return r;
 }
+async function editBatch(d: DB, raw: unknown, actor: string) {
+  const v = z.object({
+    id, revision: clean(32), preparedAt: ts, fermentStart: ts, fermentHours: quantity,
+    expiresAt: ts, status: z.enum(["preparing","fermenting","ready"]),
+    movement: z.enum(["none","waste","adjustment"]), quantity: integer(0,10000),
+    reason: txt(400).refine(r => r.length >= 5, "Indica el motivo de la corrección."),
+  }).strict().parse(raw);
+  const [before] = await dough(d, v.id);
+  requireState(before, "Lote desconocido.", 404);
+  requireState(before.revision === v.revision, "El lote cambió. Vuelve a abrirlo antes de guardar.");
+  requireState(before.status !== "waste", "El lote ya se dio de baja por merma.");
+  const prepared = Date.parse(v.preparedAt), start = Date.parse(v.fermentStart), expiry = Date.parse(v.expiresAt);
+  requireState(prepared <= start && start < expiry, "Revisa el orden de preparación, fermentación y caducidad.", 422);
+  const discarded = v.movement === "waste";
+  const delta = discarded ? -v.quantity : v.movement === "adjustment" ? v.quantity - before.remaining : 0;
+  requireState(v.movement === "none" ? !v.quantity : delta !== 0, "Revisa la cantidad del movimiento.", 422);
+  const remaining = before.remaining + delta;
+  const total = before.balls + (discarded ? 0 : delta);
+  requireState(remaining >= (before.held ?? 0), "No puedes retirar bolas reservadas ni superar la existencia física.");
+  requireState(total > 0 && total <= 10000, "Para descartar el lote completo registra una merma.", 422);
+  const status = discarded && !remaining ? "waste" : v.status;
+  const timingChanged = prepared !== new Date(before.preparedAt).getTime() ||
+    start !== new Date(before.fermentStart).getTime() || expiry !== new Date(before.expiresAt).getTime() ||
+    v.fermentHours !== before.fermentHours;
+  requireState(delta || timingChanged || status !== before.status, "No hay cambios en el lote.");
+  requireState(!before.held || (!timingChanged && status === before.status),
+    "Hay reservas activas. Solo puedes ajustar las bolas libres.");
+  requireState(!(status === "ready" && before.status !== "ready" && expiry <= Date.now()),
+    "No se puede marcar como listo un lote caducado.");
+  const updated = await d.query(`update dough_batches set prepared_at=$2,ferment_start=$3,
+    ferment_hours=$4,expires_at=$5,status=$6,remaining=$7,balls=$8
+    where id=$1 and xmin::text=$9 returning id`,
+    [v.id,v.preparedAt,v.fermentStart,v.fermentHours,v.expiresAt,status,remaining,total,v.revision]);
+  requireState(updated.length === 1, "El lote cambió. Vuelve a abrirlo antes de guardar.");
+  const [after] = await dough(d, v.id);
+  // El movimiento se inserta a continuación en esta misma transacción.
+  if (discarded) after.waste = (before.waste ?? 0) + v.quantity;
+  const details = JSON.stringify({ actor, reason: v.reason, movement: v.movement, before, after });
+  if (delta) await d.query(`insert into inventory_movements(batch_id,quantity,type,reason,entry_details)
+    values($1,$2,$3,$4,$5::text::jsonb)`,[v.id,delta,v.movement,v.reason,details]);
+  await d.query("insert into audit_logs(actor,action,entity) values($1,'dough.edit',$2)",[actor,details]);
+  return {ok:true,id:v.id};
+}
+
 async function production(d: DB, action: string, raw: unknown) {
   const status = z.enum(["preparing", "fermenting", "ready", "waste"]);
   if (action === "dough.status") {
@@ -818,7 +864,7 @@ async function financial(d: DB, action: string, raw: unknown) {
   )[0];
 }
 const inventoryActions = new Set([
-  "ingredient.save", "movement.create", "opening.create", "purchase.create", "dough.save", "dough.status",
+  "ingredient.save", "movement.create", "opening.create", "purchase.create", "dough.save", "dough.status", "dough.edit",
 ]);
 
 export async function mutate(
@@ -837,6 +883,8 @@ export async function mutate(
     "Permisos insuficientes.",
     403,
   );
+  if (action === "dough.edit" || action === "dough.status")
+    requireState(role === "ADMIN", "Solo ADMIN puede editar lotes de masa.", 403);
   if (action === "pos.income" || action === "pos.externalCommission")
     requireState(role === "ADMIN", "Solo ADMIN puede editar el ingreso o la comisión.", 403);
   return (await db()).tx(async (d) => {
@@ -891,6 +939,11 @@ export async function mutate(
       return { ok: true, id: v.id };
     }
     if (!isCatalogCMS()) await expire(d);
+    if (action === "dough.edit") {
+      const result = await editBatch(d, payload, actor);
+      await signal(d, "staff", "public");
+      return result;
+    }
     if (action === "pos.charge") return createPosSale(d, payload, actor, role === "ADMIN");
     const s = await settings(d);
     let result: { id?: unknown } | undefined;

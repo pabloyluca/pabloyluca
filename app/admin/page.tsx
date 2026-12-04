@@ -13,5 +13,5 @@ export const dynamic = "force-dynamic";
 export default async function AdminPage() {
   const user = await requirePageRole(["OWNER", "ADMIN"]);
   const sandbox = isSandbox();
-  return <Admin canEditIncome={user.role === "ADMIN"} showGateway={!isCatalogCMS()} sandbox={sandbox} hasTestKitchen={!sandbox && Boolean(process.env.KDS_SANDBOX_URL)} />;
+  return <Admin isAdmin={user.role === "ADMIN"} showGateway={!isCatalogCMS()} sandbox={sandbox} hasTestKitchen={!sandbox && Boolean(process.env.KDS_SANDBOX_URL)} />;
 }

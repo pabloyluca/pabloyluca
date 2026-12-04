@@ -83,6 +83,7 @@ export interface Promotion {
   enabled: boolean;
 }
 export interface Menu {
+  doughRefreshMs?: number | null;
   paymentNotice?: string;
   commercial?: import("./sales-channels").StorefrontChannels;
   products: Product[];
@@ -222,6 +223,9 @@ export interface Recipe {
   partialCost: number;
 }
 export interface Dough {
+  revision: string;
+  available: number;
+  effectiveStatus: string;
   id: string;
   preparedAt: string;
   flour: number;
@@ -283,6 +287,7 @@ export interface AdminOrder extends KitchenOrder {
   createdAt: string;
 }
 export interface Movement {
+  batchId?: string | null;
   id: string;
   ingredientId: string;
   type: string;
@@ -300,6 +305,7 @@ export interface Purchase {
   supplier: string;
 }
 export interface AdminData {
+  doughRefreshMs?: number | null;
   uberReviews?: {id:string; code:string|null; issue:string}[];
   purchases: Purchase[];
   settings: Settings;

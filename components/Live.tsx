@@ -117,3 +117,12 @@ export function Live({
   return null;
 }
 export default Live;
+
+// El reloj de PostgreSQL determina la próxima caducidad, incluso sin escrituras.
+export function useDoughExpiry(ms: number | null | undefined, refresh: () => void) {
+  useEffect(() => {
+    if (ms == null) return;
+    const timer = window.setTimeout(refresh, Math.min(ms + 100, 2_147_000_000));
+    return () => window.clearTimeout(timer);
+  }, [ms, refresh]);
+}

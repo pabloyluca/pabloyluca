@@ -15,7 +15,7 @@ import {
   ShoppingBag,
   Wheat,
 } from "lucide-react";
-import { Live } from "@/components/Live";
+import { Live, useDoughExpiry } from "@/components/Live";
 import type { CartLine, Menu } from "@/lib/contracts";
 import { Cart } from "./Cart";
 import { Dialog } from "./Dialog";
@@ -70,6 +70,7 @@ export function Storefront({
         if (version === loadingVersion.current) setSyncError(true);
       });
   }, []);
+  useDoughExpiry(menu.doughRefreshMs, refresh);
   useEffect(() => {
     setCart(restoreCart());
     setRestored(true);

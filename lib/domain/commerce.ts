@@ -16,6 +16,7 @@ import {
   arr,
   clean,
   doughSQL,
+  doughRefresh,
   id,
   list,
   lock,
@@ -109,8 +110,10 @@ export async function tracking(token: string) {
 export async function getMenu() {
   const d = await db();
   const s = await settings(d);
+  const doughRefreshMs = s.limitDough ? await doughRefresh(d) : null;
   const catalog = await products(d, true, s.limitDough);
   return {
+    doughRefreshMs,
     commercial: storefrontChannels(
       await d.query<{
         id: string;

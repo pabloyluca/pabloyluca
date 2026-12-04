@@ -121,9 +121,18 @@ export function convert(quantity: number, unit: string, base: string) {
 }
 export const stockSQL = `select i.id,i.name,i.unit,i.stock-coalesce(h.quantity,0) as free
   from ingredients i left join pl_stock.active_holds() h on h.resource_id=i.id and not h.is_batch`;
-export const doughSQL = `select b.id,b.remaining-coalesce(h.quantity,0) as free,b.expires_at
-  from dough_batches b left join pl_stock.active_holds() h on h.resource_id=b.id and h.is_batch
-  where b.status='ready' and b.expires_at>now()`;
+// Estado operativo y cantidad vendible al instante de la transacción.
+export const doughSQL = `select b.*, b.xmin::text as revision, coalesce(h.quantity,0)::int held,
+  case when b.status='ready' and b.expires_at>now()
+    then greatest(0,b.remaining-coalesce(h.quantity,0))::int else 0 end as free,
+  case when b.status='waste' then 'waste' when b.expires_at<=now() then 'expired'
+    when b.remaining=0 then 'empty' else b.status end as effective_status
+  from dough_batches b left join pl_stock.active_holds() h on h.resource_id=b.id and h.is_batch`;
+export async function doughRefresh(d: DB) {
+  const [row] = await d.query<{ms:number|null}>(`select ceil(extract(epoch from (min(expires_at)-now()))*1000)::float8 ms
+    from dough_batches where status<>'waste' and expires_at>now() and remaining>0`);
+  return row.ms;
+}
 export async function products(d: DB, publicOnly = false, limitDough = false) {
   const rows = await d.query<Product & { portions: NonNullable<Product["stockPortions"]> }>(
     `with stock as materialized ( ${stockSQL} ), dough as (
@@ -188,12 +197,11 @@ export const recipes = (d: DB) =>
  case when r.complete and count(i.id)>0 and count(x.base_quantity)=count(i.unit_cost) then round(sum(x.base_quantity*i.unit_cost))::integer end as cost,
  coalesce(round(sum(x.base_quantity*i.unit_cost)),0)::integer as "partialCost"
  from recipes r left join recipe_items x on x.product_id=r.product_id left join ingredients i on x.ingredient_id=i.id group by r.product_id,r.complete,r.cost_pending`);
-export const dough = (d: DB) =>
-  d.query<Dough>(`select id,prepared_at as "preparedAt",flour::float8,hydration::float8,yeast::float8,salt::float8,ball_weight::float8 as "ballWeight",balls,remaining,
- (select coalesce(sum(r.quantity),0)::int from inventory_reservations r join orders o on o.id=r.order_id where r.batch_id=b.id and r.status='held' and o.expires_at>now()) held,
+export const dough = (d: DB, batchId?: string) =>
+  d.query<Dough>(`select id,revision,free as "available",effective_status as "effectiveStatus",held,prepared_at as "preparedAt",flour::float8,hydration::float8,yeast::float8,salt::float8,ball_weight::float8 as "ballWeight",balls,remaining,
  (select coalesce(sum(r.quantity),0)::int from inventory_reservations r where r.batch_id=b.id and r.status='consumed') used,
  (select coalesce(-sum(m.quantity),0)::int from inventory_movements m where m.batch_id=b.id and m.type='waste') waste,
- ferment_start as "fermentStart",ferment_hours::float8 as "fermentHours",expires_at as "expiresAt",status from dough_batches b order by expires_at desc`);
+ ferment_start as "fermentStart",ferment_hours::float8 as "fermentHours",expires_at as "expiresAt",status from (${doughSQL}) b where ($1::uuid is null or b.id=$1) order by expires_at desc`,[batchId ?? null]);
 export const sales = (d: DB) =>
   d.query<FinanceSale>(
     `select id,date,channel,gross,discount,refund,fee,cost,units,product_sales as "productSales" from finance_sales order by date desc`,

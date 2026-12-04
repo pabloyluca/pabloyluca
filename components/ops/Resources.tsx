@@ -1,7 +1,7 @@
 "use client";
 import { MotherRecipes } from "./MotherRecipes";
 import { CostMatrix } from "./CostMatrix";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   AlertTriangle,
   Calculator,
@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import type {
   AdminData,
+  Dough,
   Ingredient,
   Product,
   RecipeItem,
@@ -63,6 +64,8 @@ const titles: Record<string, string> = {
   preparing: "Preparando",
   fermenting: "Fermentando",
   ready: "Listas",
+  expired: "Caducado",
+  empty: "Sin existencias",
   waste: "Merma",
   used: "Utilizadas",
   reserved: "Reservadas",
@@ -589,8 +592,13 @@ function Simulator({ data }: { data: AdminData }) {
     </Panel>
   );
 }
-export function Inventory({ data, mutate }: Props) {
-  const [tab, setTab] = useState("Insumos"),
+export function Inventory({ data, mutate, isAdmin }: Props & { isAdmin: boolean }) {
+  const [focusBatch] = useState(() => new URLSearchParams(window.location.search).get("batch"));
+  const [editing, setEditing] = useState<Dough | null>(null);
+  useEffect(() => {
+    if (focusBatch) document.getElementById("batch-" + focusBatch)?.focus();
+  }, [focusBatch]);
+  const [tab, setTab] = useState(focusBatch ? "Producción de masa" : "Insumos"),
     [dialog, setDialog] = useState(""),
     [selected, setSelected] = useState<string | null>(null);
   const close = () => {
@@ -730,76 +738,53 @@ export function Inventory({ data, mutate }: Props) {
       )}
       {tab === "Producción de masa" && (
         <div className="op-resources">
-          {data.dough.map((b, i) => (
-            <Panel
-              title={"Lote · " + dayKey(b.preparedAt)}
-              key={b.id}
-              action={<Wheat />}
-            >
-              <p className="op-badge">{titles[b.status] ?? b.status}</p>
-              <div className="op-stock">
-                <strong>
-                  {b.remaining - (b.held ?? 0)} / {b.balls}{" "}
-                  <small>bolas libres</small>
-                </strong>
-                <progress max={b.balls || 1} value={b.remaining} />
-              </div>
-              <div className="op-row">
-                <small>Reservadas · utilizadas · merma</small>
-                <b>
-                  {b.held ?? 0} · {b.used ?? 0} · {b.waste ?? 0}
-                </b>
-              </div>
-              <div className="op-row">
-                <small>Peso por bola</small>
-                <b>{b.ballWeight} g</b>
-              </div>
-              <div className="op-row">
-                <small>Fermentación</small>
-                <b>{b.fermentHours} h</b>
-              </div>
-              <div className="op-row">
-                <small>Caducidad</small>
-                <b>{localStamp(b.expiresAt)}</b>
-              </div>
-              <div className="op-form">
-                <Field label={"Estado del lote " + (i + 1)}>
-                  <select
-                    value={b.status}
-                    onChange={(e) =>
-                      void mutate("dough.status", {
-                        id: b.id,
-                        status: e.target.value,
-                      })
-                    }
-                  >
-                    {[
-                      "preparing",
-                      "fermenting",
-                      "ready",
-                      "waste",
-                      ...([
-                        "preparing",
-                        "fermenting",
-                        "ready",
-                        "waste",
-                      ].includes(b.status)
-                        ? []
-                        : [b.status]),
-                    ].map((v) => (
-                      <option key={v} value={v}>
-                        {titles[v] ?? v}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-              </div>
-            </Panel>
+          {data.dough.map((b) => (
+            <div key={b.id} id={"batch-" + b.id} tabIndex={-1} className="op-batch">
+              <Panel
+                title={"Lote · " + dayKey(b.preparedAt)}
+                action={isAdmin && b.status !== "waste" ? (
+                  <button type="button" className="op-icon" aria-label={"Editar lote " + localStamp(b.preparedAt)} onClick={() => setEditing(b)}>
+                    <Pencil size={16} />
+                  </button>
+                ) : <Wheat />}
+              >
+                <p className="op-badge">{titles[b.effectiveStatus] ?? b.effectiveStatus}</p>
+                {b.effectiveStatus === "expired" && (
+                  <p className="op-batch-warning"><AlertTriangle size={16} /> Venta bloqueada por caducidad del lote.</p>
+                )}
+                <div className="op-row"><small>Existencia física</small><b>{b.remaining}</b></div>
+                <div className="op-row"><small>Disponibles para venta</small><b>{b.available}</b></div>
+                <div className="op-row"><small>Producción</small><b>{b.balls} bolas</b></div>
+                <div className="op-row">
+                  <small>Reservadas · utilizadas · merma</small>
+                  <b>
+                    {b.held ?? 0} · {b.used ?? 0} · {b.waste ?? 0}
+                  </b>
+                </div>
+                <div className="op-row">
+                  <small>Peso por bola</small>
+                  <b>{b.ballWeight} g</b>
+                </div>
+                <div className="op-row">
+                  <small>Fermentación</small>
+                  <b>{b.fermentHours} h</b>
+                </div>
+                <div className="op-row">
+                  <small>Caducidad</small>
+                  <b>{localStamp(b.expiresAt)}</b>
+                </div>
+              </Panel>
+            </div>
           ))}
           {!data.dough.length && (
             <Empty>Registra el primer lote de masa.</Empty>
           )}
         </div>
+      )}
+      {isAdmin && editing && (
+        <Drawer title="Editar lote de masa" onClose={() => setEditing(null)}>
+          <BatchEditor batch={editing} mutate={mutate} close={() => setEditing(null)} />
+        </Drawer>
       )}
       {dialog && (
         <Drawer
@@ -1178,6 +1163,76 @@ function DoughForm({
         </p>
       )}
       <Save label="Registrar lote" />
+    </form>
+  );
+}
+
+function BatchEditor({ batch, mutate, close }: { batch: Dough; mutate: Mutate; close: () => void }) {
+  const [error, setError] = useState("");
+  const [movement, setMovement] = useState("none");
+  const [busy, setBusy] = useState(false);
+  const held = batch.held ?? 0;
+  const dates = [
+    ["preparedAt", "Producción"],
+    ["fermentStart", "Inicio de fermentación"],
+    ["expiresAt", "Caducidad"],
+  ] as const;
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    const times = Object.fromEntries(dates.map(([key]) => {
+      const input = formText(f, key);
+      return [key, input === inputStamp(batch[key]) ? batch[key] : stamp(input)];
+    }));
+    setBusy(true);
+    const ok = await mutate("dough.edit", {
+      id: batch.id, revision: batch.revision, ...times,
+      status: formText(f, "status"), fermentHours: Number(f.get("fermentHours")),
+      movement, quantity: Number(f.get("quantity")), reason: formText(f, "reason"),
+    }, setError);
+    setBusy(false);
+    if (ok) close();
+  }
+  return (
+    <form className="op-form" onSubmit={submit}>
+      <p className="op-muted">Existencia física: {batch.remaining} · Reservadas: {held} · Utilizadas: {batch.used ?? 0}</p>
+      {batch.effectiveStatus === "expired" && <p className="op-batch-warning"><AlertTriangle size={16} /> Caducado. Corrige la caducidad únicamente si hubo un error de captura.</p>}
+      <div className="op-form-grid">
+        {dates.map(([key, label]) => (
+          <Field key={key} label={label + " (Cancún)"}>
+            <input required type="datetime-local" name={key} defaultValue={inputStamp(batch[key])} />
+          </Field>
+        ))}
+        <Field label="Fermentación (horas)">
+          <input name="fermentHours" type="number" min="0" step="any" required defaultValue={batch.fermentHours} />
+        </Field>
+      </div>
+      <Field label="Etapa de producción">
+        <select name="status" defaultValue={batch.status}>
+          <option value="preparing">Preparando</option>
+          <option value="fermenting">Fermentando</option>
+          <option value="ready">Producción terminada</option>
+        </select>
+      </Field>
+      <Field label="Movimiento de masa">
+        <select value={movement} onChange={e => setMovement(e.target.value)}>
+          <option value="none">Sin movimiento</option>
+          <option value="waste">Registrar merma</option>
+          <option value="adjustment">Ajustar existencia física</option>
+        </select>
+      </Field>
+      {movement !== "none" && (
+        <Field label={movement === "waste" ? "Bolas a descartar" : "Nueva existencia física (incluye reservas)"}>
+          <input key={movement} type="number" name="quantity" required step="1"
+            min={movement === "waste" ? 1 : held} max={movement === "waste" ? batch.remaining - held : 10000}
+            defaultValue={movement === "waste" ? "" : batch.remaining} />
+        </Field>
+      )}
+      <Field label="Justificación del cambio">
+        <textarea name="reason" required minLength={5} maxLength={400} />
+      </Field>
+      {error && <p className="op-error" role="alert">{error}</p>}
+      <Save busy={busy} />
     </form>
   );
 }

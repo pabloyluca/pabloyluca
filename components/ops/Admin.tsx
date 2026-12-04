@@ -27,7 +27,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { Live } from "@/components/Live";
+import { Live, useDoughExpiry } from "@/components/Live";
 import { posMethods, type AdminData } from "@/lib/contracts";
 import { platformNames } from "@/lib/sales-channels";
 import {
@@ -138,9 +138,10 @@ function TestKitchenLink({ className }: { className?: string }) {
   );
 }
 
-export function Admin({ sandbox, hasTestKitchen, showGateway, canEditIncome }: { canEditIncome: boolean; sandbox: boolean; hasTestKitchen: boolean; showGateway: boolean }) {
+export function Admin({ sandbox, hasTestKitchen, showGateway, isAdmin }: { isAdmin: boolean; sandbox: boolean; hasTestKitchen: boolean; showGateway: boolean }) {
   const { data, busy, issue, mutate, reload, online } =
     useOps<AdminData>("/api/admin");
+  useDoughExpiry(data?.doughRefreshMs, reload);
   const [section, setSection] = useState("overview"),
     [mobile, setMobile] = useState(false),
     [collapsed, setCollapsed] = useState(false);
@@ -302,14 +303,14 @@ export function Admin({ sandbox, hasTestKitchen, showGateway, canEditIncome }: {
                   <Overview data={data} range={range} go={go} />
                 </>
               )}
-              {section === "pos" && <Pos canEditIncome={canEditIncome} data={data} reload={reload} />}
-              {section === "orders" && <Orders canEditIncome={canEditIncome} mutate={mutate} data={data} hasTestKitchen={hasTestKitchen} />}
+              {section === "pos" && <Pos canEditIncome={isAdmin} data={data} reload={reload} />}
+              {section === "orders" && <Orders canEditIncome={isAdmin} mutate={mutate} data={data} hasTestKitchen={hasTestKitchen} />}
               {section === "cms" && (
                 <Catalog data={data} mutate={mutate} busy={busy} />
               )}
               {section === "recipes" && <Recipes data={data} mutate={mutate} />}
               {section === "inventory" && (
-                <Inventory data={data} mutate={mutate} />
+                <Inventory isAdmin={isAdmin} data={data} mutate={mutate} />
               )}
               {(section === "finance" || section === "reports") && (
                 <Finance
@@ -410,9 +411,9 @@ function Overview({
       return { ...c, amount: sum(rows, "gross") - sum(rows, "discount") - sum(rows, "refund") };
     })
     .filter((c) => c.amount > 0);
-  const readyDough = data.dough
-    .filter((d) => d.status === "ready" && new Date(d.expiresAt) > new Date())
-    .reduce((n, d) => n + d.remaining - (d.held ?? 0), 0);
+  const readyDough = data.dough.reduce((n, d) => n + d.available, 0);
+  const attention = data.dough.find(d => d.effectiveStatus === "expired" && d.remaining > 0)
+    ?? data.dough.find(d => d.remaining > 0 && !d.available) ?? data.dough[0];
   const product =
       data.products.find(
         (p) => !p.archived && data.recipes.some((r) => r.productId === p.id),
@@ -601,16 +602,17 @@ function Overview({
           </div>
         </Panel>
         <Panel title="Producción de masa" className="op-dough-card">
-          <div className="op-row">
+          <a className="op-row op-dough-link" href={`/admin?section=inventory&batch=${attention?.id ?? "all"}`}>
             <Wheat />
             <span>Bolas listas</span>
             <strong>{readyDough}</strong>
-          </div>
+            <ChevronRight size={16} aria-hidden />
+          </a>
           <div className="op-row">
             <Activity />
             <span>Lotes fermentando</span>
             <strong>
-              {data.dough.filter((d) => d.status === "fermenting").length}
+              {data.dough.filter((d) => d.effectiveStatus === "fermenting").length}
             </strong>
           </div>
         </Panel>
