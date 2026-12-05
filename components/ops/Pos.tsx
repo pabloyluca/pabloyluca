@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { Pencil, Trash2 } from "lucide-react";
 import { posMethods, type AdminData, type CartLine, type PosMethod } from "@/lib/contracts";
 import { discountAmount } from "@/lib/price";
-import { platformNames, type PlatformId } from "@/lib/sales-channels";
+import { platformNames, rappiChannel, type PlatformId } from "@/lib/sales-channels";
 import { posStockIssue } from "@/lib/stock-availability";
 import { ProductCard } from "../store/ProductCard";
 import { ProductEditor, Stepper } from "../store/ProductEditor";
@@ -192,6 +192,7 @@ export function Pos({ data, reload, canEditIncome }: { canEditIncome: boolean; d
             <option value="rappi">Rappi</option>
             <option value="didi">DiDi Food</option>
           </select></label>
+          {origin === "rappi" && <p>{rappiChannel.operation}</p>}
           {!lines.length && <p>Selecciona una pizza del menú.</p>}
           {lines.map((line, i) => {
             const product = data.products.find(p => p.id === line.productId);

@@ -6,6 +6,7 @@ import {
   defaultPlatform,
   platformIds,
   platformNames,
+  rappiChannel,
   savingsRange,
   type PlatformId,
   type PlatformCard,
@@ -171,6 +172,12 @@ export function SalesChannelEditor({
             </div>
           }
         >
+          {id === "rappi" && (
+            <p>
+              {card.enabled && card.visible && card.url ? "Canal activo" : "Enlace inactivo"} · {rappiChannel.operation}
+              <br />Store ID {rappiChannel.storeId} · ID público {rappiChannel.publicRestaurantId}
+            </p>
+          )}
           <div className="op-channel-checks">
             <Toggle
               label="Mostrar tarjeta"

@@ -6,6 +6,12 @@ export const platformNames = {
 export type PlatformId = keyof typeof platformNames;
 export const platformIds = ["rappi", "uber", "didi"] as const;
 
+export const rappiChannel = {
+  storeId: "1930501691",
+  publicRestaurantId: "717312",
+  operation: "Registro manual · API pendiente",
+} as const;
+
 export const defaultDirect = {
   visible: true,
   eyebrow: "De nuestro horno a tu mesa",
@@ -22,8 +28,10 @@ export type DirectBanner = typeof defaultDirect;
 export function defaultPlatform(id: PlatformId) {
   return {
     visible: true,
-    enabled: false,
-    url: "",
+    enabled: id === "rappi",
+    url: id === "rappi"
+      ? `https://www.rappi.com.mx/restaurantes/delivery/${rappiChannel.publicRestaurantId}-pablo-luca`
+      : "",
     description: "Entrega a domicilio",
     cta: "Ordenar en " + platformNames[id],
     includesShipping: false,

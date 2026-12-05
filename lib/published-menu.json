@@ -14,8 +14,8 @@
     "platforms": [
       {
         "visible": true,
-        "enabled": false,
-        "url": "",
+        "enabled": true,
+        "url": "https://www.rappi.com.mx/restaurantes/delivery/717312-pablo-luca",
         "description": "Entrega a domicilio",
         "cta": "Ordenar en Rappi",
         "includesShipping": false,
