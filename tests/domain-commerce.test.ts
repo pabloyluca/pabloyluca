@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { db } from "../lib/db";
+import { notify, settings } from "../lib/domain/common";
 import {
   adminData,
   applyPayment,
@@ -130,7 +131,33 @@ test("tres unidades, pago deduplicado, KDS, snapshots, entrega y correo desacopl
   );
   await mutate("unit.ready", { id: b.id }, "KITCHEN");
   await mutate("unit.ready", { id: c.id }, "KITCHEN");
+  const store = await db();
+  await store.tx(async d => {
+    const config = await settings(d);
+    await d.query("savepoint kds_notice");
+    await d.query("create role kds_notice_test");
+    await d.query("grant insert(dedupe,type,recipient,subject,order_id,payload,state),select(dedupe) on notification_events to kds_notice_test");
+    await d.query("create policy kds_test_insert on notification_events for insert to kds_notice_test with check (type='ready')");
+    await d.query("create policy kds_test_read on notification_events for select to kds_notice_test using (type='low_stock')");
+    await d.query("set local role kds_notice_test");
+    for (let i = 0; i < 2; i++) {
+      await notify(d, config, {key:"ready/test", type:"ready", to:base.email!, subject:"Listo", orderId:o.id, payload:{}});
+    }
+    await d.query("reset role");
+    assert.equal((await d.query("select id from notification_events where dedupe='ready/test'")).length, 1);
+    await d.query("rollback to savepoint kds_notice");
+  });
+  const effects = () => store.query(`select payment_status,total,paid_at,
+    (select count(*) from inventory_movements) movements,(select count(*) from sandbox_label_jobs) labels,
+    (select count(*) from finance_sales) sales from orders where id=$1`, [o.id]);
+  const initial = await effects();
   await mutate("order.ready", { id: o.id }, "KITCHEN");
+  const ready = (await kitchenData()).orders[0];
+  assert.equal(ready.status, "ready");
+  assert.ok(ready.stageEndedAt);
+  assert.equal((await adminData()).orders.find(row => row.id === o.id)?.status, "ready");
+  await assert.rejects(mutate("order.ready", {id: o.id}, "KITCHEN"), /ya cambió/);
+  assert.deepEqual(await effects(), initial);
   await mutate("order.pickup", { id: o.id }, "KITCHEN");
   assert.equal((await tracking(order.token))?.status, "picked_up");
   assert.equal(await tracking(String(order.number)), null);

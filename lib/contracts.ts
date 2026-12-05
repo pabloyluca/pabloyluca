@@ -175,6 +175,7 @@ export interface KitchenOrder {
   mode: Mode;
   paymentStatus: string;
   paidAt: string;
+  stageEndedAt?: string | null;
   units: Unit[];
 }
 export interface KitchenData {

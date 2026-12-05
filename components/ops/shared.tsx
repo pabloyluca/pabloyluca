@@ -144,6 +144,13 @@ export function useOps<T>(endpoint: string) {
       window.removeEventListener("offline", updateOnline);
     };
   }, [reload]);
+  useEffect(() => {
+    if (!online || live === true) return;
+    const timer = window.setInterval(() => {
+      if (!document.hidden && !active.current) void reload();
+    }, 15000);
+    return () => window.clearInterval(timer);
+  }, [live, online, reload]);
   const mutate: Mutate = async (action, payload, onError) => {
     if (active.current || !navigator.onLine) {
       onError?.(active.current ? "Hay una operación en curso." : "Sin conexión. Comprueba la red e inténtalo de nuevo.");

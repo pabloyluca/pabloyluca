@@ -240,6 +240,7 @@ export async function orders(d: DB, privateData: boolean) {
   return d.query<
     KitchenOrder | AdminOrder
   >(`select o.id,o.number,o.status,o.mode,o.channel,o.payment_status as "paymentStatus",${accepted} as "paidAt"${extra}${uber},
+ case when o.status in ('ready','dispatched') then o.updated_at end as "stageEndedAt",
  case when o.channel='pos' and o.external_platform is not null then jsonb_build_object('platform',o.external_platform,'folio',o.external_folio) end as "externalPos",
  coalesce((select jsonb_agg(jsonb_build_object('id',u.id,'name',i.name,'image',i.image,'removed',i.removed,'note',i.note,'cheese',i.cheese,'cheeseSupplement',i.cheese_supplement,'status',u.status,'startedAt',u.started_at,'endsAt',u.ends_at) order by i.id,u.ordinal) from order_items i join order_item_units u on u.item_id=i.id where i.order_id=o.id),'[]') as units
  from orders o ${joined} ${privateData ? "" : `where ${accepted} is not null and o.status in ('confirmed','preparing','baking','ready','dispatched')`} order by o.created_at ${privateData ? "desc limit 300" : "asc"}`);
@@ -257,8 +258,11 @@ export async function notify(
   },
 ) {
   const state = s.notifications[opts.type] === false ? "skipped" : "pending";
+  // En KDS, nombrar dedupe exige una política SELECT sobre el aviso del cliente.
+  // Sin destino explícito PostgreSQL sigue aplicando su índice único al insertar.
+  const conflict = opts.type === "ready" || opts.type === "dispatched" ? "" : "(dedupe)";
   await d.query(
-    `insert into notification_events(dedupe,type,recipient,subject,order_id,payload,state) values($1,$2,$3,$4,$5,$6::text::jsonb,$7) on conflict(dedupe) do nothing`,
+    `insert into notification_events(dedupe,type,recipient,subject,order_id,payload,state) values($1,$2,$3,$4,$5,$6::text::jsonb,$7) on conflict${conflict} do nothing`,
     [
       opts.key,
       opts.type,

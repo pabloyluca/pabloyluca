@@ -182,12 +182,12 @@ export function Kitchen({
             Cocina <span>(KDS)</span>
           </h1>
           <p>
-            <i className={online && live && !issue ? "" : "off"} />
+            <i className={online && live ? "" : "off"} />
             {visualPreview
               ? "Vista de solo lectura"
               : !online
                 ? "Sin conexión"
-                : issue || live === false
+                : live === false
                   ? "Conexión por verificar"
                   : live === null
                     ? "Conectando…"
@@ -251,7 +251,7 @@ export function Kitchen({
               <section className={"kds-column " + id} key={id}>
                 <h2>
                   <Icon /> {title}{" "}
-                  <span>({id === "oven" ? baking : queue.length})</span>
+                  <span>({queue.length})</span>
                 </h2>
                 {queue.length ? (
                   queue.map((o) => (
@@ -391,7 +391,7 @@ function OrderCard({
     void mutate("order." + action, { id: order.id });
   const elapsed = Math.max(
     0,
-    Math.floor((now - Date.parse(order.paidAt)) / 60000),
+    Math.floor(((order.stageEndedAt ? Date.parse(order.stageEndedAt) : now) - Date.parse(order.paidAt)) / 60000),
   );
   return (
     <article className="kds-order">

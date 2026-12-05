@@ -220,20 +220,25 @@ async function kds(d: DB, action: string, key: string, s: Settings) {
   const [from, to] = transition[action];
   requireState(from.includes(o.status), "El pedido ya cambió de estado.");
   if (action === "order.ready") {
-    const pending = await d.query(
-      "select u.id from order_item_units u join order_items i on i.id=u.item_id where i.order_id=$1 and u.status<>'ready' limit 1",
+    const [units] = await d.query<{ complete: boolean }>(
+      `select count(*) > 0 and bool_and(i.quantity = i.finished and i.total = i.finished) as complete
+       from (select item.id,item.quantity,count(u.id) as total,count(u.id) filter (where u.status='ready') as finished
+             from order_items item left join order_item_units u on u.item_id=item.id
+             where item.order_id=$1 group by item.id,item.quantity) i`,
       [key],
     );
-    requireState(!pending.length, "Todavía hay pizzas pendientes.");
+    requireState(units.complete, "Todavía hay pizzas pendientes.");
   }
   if (action === "order.dispatch" || action === "order.deliver")
     requireState(o.mode === "delivery", "Este pedido es para recolección.");
   if (action === "order.pickup")
     requireState(o.mode === "pickup", "Este pedido es a domicilio.");
-  await d.query("update orders set status=$2,updated_at=now() where id=$1", [
+  const changed = await d.query("update orders set status=$2,updated_at=now() where id=$1 and status=$3 returning id", [
     key,
     to,
+    o.status,
   ]);
+  requireState(changed.length === 1, "El pedido ya cambió de estado o no se pudo actualizar.");
   if (o.channel === "uber" && o.external && to === "ready")
     await d.query("update uber_sandbox_orders set ready_sync='pendiente' where local_id=$1",[key]);
   if (!o.external && (to === "ready" || to === "dispatched"))
