@@ -152,6 +152,10 @@ test("un aviso firmado y consultado confirma una sola venta; el correo fallido s
       }),
     );
     assert.ok(payment);
+    // The simulator cannot accept a signed test-provider payment. Model the provider attempt in local PostgreSQL.
+    await assert.rejects(applyPayment(payment), /entorno del pedido/);
+    await (await db()).query("update orders set payment_gateway='test' where id=$1", [order.id]);
+    await (await db()).query("insert into mp_attempts(order_id) values($1)", [order.id]);
     await applyPayment(payment);
     await applyPayment(payment);
     const mail = {

@@ -11,7 +11,7 @@ test("fichas candidatas, catálogo y margen de Salmone en la administración", a
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/");
   const photos = page.locator("#menu .pl-product img");
-  await expect(photos).toHaveCount(10);
+  await expect(photos).toHaveCount(11);
   for (const img of await photos.all()) {
     await img.scrollIntoViewIfNeeded();
     await expect
@@ -22,7 +22,7 @@ test("fichas candidatas, catálogo y margen de Salmone en la administración", a
       )
       .toBe(true);
   }
-  await page.locator("#menu").screenshot({ path: "docs/qa/v21/catalogo.png" });
+  await page.locator("#menu").screenshot({ path: "docs/qa/serrano/catalogo.png" });
   const login = await page.request.post("/api/auth/login", {
     form: {
       email: process.env.SANDBOX_OWNER_EMAIL!,
@@ -47,8 +47,9 @@ test("fichas candidatas, catálogo y margen de Salmone en la administración", a
   await expect(
     panel.getByRole("row").filter({ hasText: "Tonno" }),
   ).toContainText("$63.63");
+  await expect(panel.getByRole("row").filter({hasText:"SERRANO"})).toContainText("$91.51");
   await page.setViewportSize({ width: 2480, height: 1000 });
-  await panel.screenshot({ path: "docs/qa/v21/costeo.png" });
+  await panel.screenshot({ path: "docs/qa/serrano/costeo.png" });
   await page.getByRole("button", { name: "Recetario", exact: true }).click();
   await page
     .locator(".op-panel")

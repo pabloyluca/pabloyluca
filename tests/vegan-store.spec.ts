@@ -65,7 +65,7 @@ test("fotografía del CMS y pedido mixto de queso desde móvil hasta cocina", as
     await change("settings.save", { open: false, pickup: true });
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.goto("/");
-    await expect(page.locator(".pl-product")).toHaveCount(10);
+    await expect(page.locator(".pl-product")).toHaveCount(11);
     await expect(page.getByText("VEGANA", { exact: true })).toBeVisible();
     for (const [name, width, height] of [
       ["desktop", 1440, 1000],

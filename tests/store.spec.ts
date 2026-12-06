@@ -2,7 +2,8 @@ import { expect, test } from "@playwright/test";
 import { writeFile } from "node:fs/promises";
 import type { AdminData, KitchenData, Menu } from "../lib/contracts";
 
-test("un pago sandbox crea tres unidades y conserva sus cronómetros y personalización", async ({
+for (const [pizza, leaf] of [["Tonno", "Arúgula"], ["SERRANO", "Arúgula baby"]])
+test(`un pago sandbox con ${pizza} crea tres unidades y conserva sus cronómetros y personalización`, async ({
   browser,
   page,
   request,
@@ -75,10 +76,10 @@ test("un pago sandbox crea tres unidades y conserva sus cronómetros y personali
       .click();
     await sheet.getByRole("button", { name: /Agregar al carrito/ }).click();
     await page
-      .getByRole("button", { name: "Personalizar Tonno", exact: true })
+      .getByRole("button", { name: "Personalizar " + pizza, exact: true })
       .click();
     sheet = page.getByRole("dialog");
-    await sheet.getByLabel("Arúgula", { exact: true }).check();
+    await sheet.getByLabel(leaf, { exact: true }).check();
     await sheet
       .getByLabel("Instrucciones especiales")
       .fill("Cortar en ocho rebanadas");
@@ -88,13 +89,13 @@ test("un pago sandbox crea tres unidades y conserva sus cronómetros y personali
       .getByRole("button", { name: "Carrito (3)", exact: true })
       .click();
     await expect(
-      page.getByRole("dialog").getByText("Sin Arúgula"),
+      page.getByRole("dialog").getByText("Sin " + leaf),
     ).toBeVisible();
     // Replay an older catalog snapshot in the client while the server keeps its current price.
     await page.route("**/api/menu", async (route) => {
       const response = await route.fetch();
       const oldMenu = (await response.json()) as Menu;
-      const stalePizza = oldMenu.products.find((p) => p.name === "Tonno")!;
+      const stalePizza = oldMenu.products.find((p) => p.name === pizza)!;
       stalePizza.price -= 100;
       await route.fulfill({ response, json: oldMenu });
     });
@@ -105,7 +106,7 @@ test("un pago sandbox crea tres unidades y conserva sus cronómetros y personali
     await page.getByLabel("Nombre", { exact: true }).fill("Prueba Cocina");
     await page.getByLabel("Teléfono", { exact: true }).fill("9985550101");
     await page
-      .getByLabel("Correo electrónico", { exact: true })
+      .getByLabel(/Correo para recibir el comprobante/)
       .fill("prueba@example.test");
     await page
       .getByRole("button", { name: "Continuar al pago de prueba" })
@@ -129,7 +130,7 @@ test("un pago sandbox crea tres unidades y conserva sus cronómetros y personali
     await expect(order).toHaveCount(0);
     await page.getByRole("button", { name: "Aprobar pago de prueba" }).click();
     await expect(page).toHaveURL(/\/seguimiento\//);
-    await expect(order.getByText("Sin Arúgula")).toBeVisible();
+    await expect(order.getByText("Sin " + leaf)).toBeVisible();
     await expect(order.getByText("Cortar en ocho rebanadas")).toBeVisible();
     await expect
       .poll(async () =>

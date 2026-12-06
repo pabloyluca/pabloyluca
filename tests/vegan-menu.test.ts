@@ -38,7 +38,7 @@ test("Bosco, cambio de queso y Tonno conservan precios, existencias e historial 
   const tuna = ad.ingredients.find((i) => i.name.startsWith("Atún premium"))!;
   const recipeCost = async (id: string) =>
     (await adminData()).recipes.find((r) => r.productId === id)?.cost;
-  assert.equal(ad.products.length, 10);
+  assert.equal(ad.products.length, 11);
   assert.equal(bosco.dietVerified, true);
   assert.equal(bosco.price, 17900);
   assert.equal(await recipeCost(bosco.id), 5982);

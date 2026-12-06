@@ -81,6 +81,14 @@ export function Catalog({ data, mutate, busy }: Props & { busy: boolean }) {
       </div>
       {tab === "Pizzas" ? (
         <>
+          {!data.products.some(p => p.name.toUpperCase() === "SERRANO" || p.slug === "serrano") && (
+            <div className="op-panel">
+              <p>SERRANO · $249 directo y $289 en plataformas. Se registrarán 300 g de jamón serrano y 456 g de mozzarella fresca como existencias iniciales, sin egresos.</p>
+              <button disabled={busy} onClick={() => void mutate("product.installSerrano", { confirm: "SERRANO" })}>
+                Incorporar SERRANO al catálogo
+              </button>
+            </div>
+          )}
           <details className="op-panel">
             <summary>Elige tu queso · Modificador global</summary>
             <form

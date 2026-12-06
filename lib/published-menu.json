@@ -395,6 +395,41 @@
       ],
       "standardAvailable": true,
       "veganAvailable": true
+    },
+    {
+      "id": "00000000-0000-4000-8001-000000000011",
+      "name": "SERRANO",
+      "description": "Jamón serrano, mozzarella fresca y arúgula baby sobre nuestra salsa de tomate artesanal, con un toque de aceite de oliva extra virgen.",
+      "price": 24900,
+      "image": "/media/catalogo-v21/serrano.webp",
+      "ingredients": [
+        "Masa artesanal",
+        "Salsa de tomate",
+        "Jamón serrano",
+        "Mozzarella fresca",
+        "Arúgula baby",
+        "Aceite de oliva extra virgen"
+      ],
+      "removable": [
+        "Salsa de tomate",
+        "Jamón serrano",
+        "Mozzarella fresca",
+        "Arúgula baby",
+        "Aceite de oliva extra virgen"
+      ],
+      "archived": false,
+      "position": 11,
+      "available": true,
+      "slug": "serrano",
+      "category": "Pizzas artesanales",
+      "sizeCm": 30,
+      "cheeseMode": "none",
+      "dietClass": "plant",
+      "dietVerified": false,
+      "canSwap": false,
+      "cheeseLabels": [],
+      "standardAvailable": true,
+      "veganAvailable": false
     }
   ],
   "zones": [],

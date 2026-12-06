@@ -1,0 +1,54 @@
+import { test, after } from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { db } from "../lib/db";
+import { serranoId } from "../lib/db/serrano";
+import { adminData, applyPayment, checkout, getMenu, kitchenData, mutate } from "../lib/domain";
+process.env.COMMERCE_MODE = "sandbox";
+process.env.PABLO_DATA_DIR = "memory://";
+after(async () => (await db()).close());
+
+test("SERRANO · alta única, reserva, cobro, KDS, caja y agotamiento", async () => {
+  const initial = await adminData();
+  const item = {productId: serranoId, quantity: 1, removed: [], note: ""};
+  const install = (role: "ADMIN"|"KITCHEN") => mutate("product.installSerrano",{confirm:"SERRANO"},role);
+  await assert.rejects(install("KITCHEN"), /Permisos/);
+  await install("ADMIN");
+  assert.equal(initial.expenses.length,0);
+  assert.equal(initial.movements.filter(m=>m.type==="opening").length,2);
+  const recipe = initial.recipes.find(r=>r.productId===serranoId)!;
+  assert.equal(recipe.cost,9151);
+  assert.equal(recipe.items.length,7);
+  for (const id of ["uber","rappi","didi"])
+    assert.equal(initial.channels.find(c=>c.id===id)?.productPrices?.[serranoId],28900);
+  const available = async () => (await getMenu()).products.find(p=>p.id===serranoId)?.available;
+  const buy = (quantity:number) => checkout({name:"QA local",phone:"9985550101",email:"qa@example.invalid",mode:"pickup",items:[{...item,quantity}]},randomUUID());
+  await mutate("settings.save",{open:true,pickup:true},"OWNER");
+  const order = await buy(1);
+  assert.equal(order.total,24900);
+  await assert.rejects(buy(6));
+  const payment = {eventId:randomUUID(),paymentId:randomUUID(),orderId:order.id,status:"approved" as const,amount:24900,currency:"MXN",updatedAt:new Date().toISOString()};
+  await applyPayment(payment);
+  await applyPayment(payment);
+  const kitchen = (await kitchenData()).orders.find(o=>o.id===order.id)!;
+  assert.equal(kitchen.units.length,1);
+  const unit = kitchen.units[0].id;
+  for(const [action,id] of [["order.accept",order.id],["unit.start",unit],["unit.ready",unit],["order.ready",order.id],["order.pickup",order.id]])
+    await mutate(action,{id},"KITCHEN");
+  const final = await adminData();
+  assert.equal(final.sales.length,1);
+  assert.equal(final.sales[0].cost,9151);
+  const stock = (name:string) => final.ingredients.find(i=>i.name===name)!.stock;
+  assert.equal(stock("Jamón serrano"),250);
+  assert.equal(stock("Mozzarella fresca"),413.5);
+  assert.equal(stock("Mozzarella"),10000);
+  assert.equal(stock("Arúgula"),9985);
+  assert.equal(stock("Cajas"),99);
+  assert.equal(await available(),true);
+  const charge = {requestId:randomUUID(),method:"cash",expectedSubtotal:124500,collected:124500,items:[{...item,quantity:5}]};
+  await mutate("pos.charge",charge,"ADMIN",randomUUID());
+  await install("ADMIN");
+  assert.equal(await available(),false);
+  await assert.rejects(buy(1));
+  assert.equal((await adminData()).products.filter(p=>p.id===serranoId).length,1);
+});

@@ -1,3 +1,4 @@
+import { installSerrano, serranoId } from "../db/serrano";
 import { randomUUID } from "node:crypto";
 import { reprintOrder } from "./label-jobs";
 import { saveChannelPresentation } from "./channel-editor";
@@ -903,6 +904,12 @@ export async function mutate(
         await d.query("select set_config('pl.pos_settings','on',true)");
     }
     await lock(d);
+    if (action === "product.installSerrano") {
+      z.object({ confirm: z.literal("SERRANO") }).strict().parse(payload);
+      await installSerrano(d, actor);
+      await signal(d, "staff", "public");
+      return { ok: true, id: serranoId };
+    }
     if (["purchase.create", "opening.create", "movement.create"].includes(action)) {
       const { requestId } = z.object({ requestId: id.optional() }).parse(payload);
       if (requestId) {

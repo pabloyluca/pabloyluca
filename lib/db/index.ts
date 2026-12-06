@@ -1,3 +1,4 @@
+import { installSerrano } from "./serrano";
 import type { PGlite, Transaction } from "@electric-sql/pglite";
 import type { Sql, TransactionSql } from "postgres";
 import { readFile, readdir, mkdir } from "node:fs/promises";
@@ -127,6 +128,12 @@ async function open(): Promise<Store> {
         where id in ('00000000-0000-4000-8002-000000000017','00000000-0000-4000-8002-000000000018') and stock=0
         and not exists(select 1 from inventory_movements m where m.ingredient_id=i.id);
         insert into local_migrations values('sandbox-v21-stock')`);
+    });
+  }
+  if (!(await pg.query("select 1 from local_migrations where name='sandbox-serrano-v1'")).rows.length) {
+    await pg.transaction(async t => {
+      await installSerrano(local(t), "sandbox");
+      await t.exec("insert into local_migrations values('sandbox-serrano-v1')");
     });
   }
   return {
