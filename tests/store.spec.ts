@@ -118,7 +118,8 @@ test(`un pago sandbox con ${pizza} crea tres unidades y conserva sus cronómetro
     await page
       .getByRole("button", { name: "Continuar al pago de prueba" })
       .click();
-    await expect(page).toHaveURL(/\/sandbox\/pago\//);
+    await expect(page).toHaveURL(/\/pago\//);
+    await expect(page.getByRole("heading",{ name:"Simulador local" })).toBeVisible();
     const token = new URL(page.url()).pathname.split("/").at(-1)!;
     const pending = await (await request.get("/api/track/" + token)).json();
     expect(pending.status).toBe("pending");
@@ -145,7 +146,7 @@ test(`un pago sandbox con ${pizza} crea tres unidades y conserva sus cronómetro
         .getByRole("button", { name: /Iniciar horneado de/ })
         .first()
         .click();
-      await expect(order.getByRole("timer")).toHaveCount(i);
+      await expect(order.getByRole("timer", { name: /^Tiempo de / })).toHaveCount(i);
     }
     const readUnits = async () => {
       const data = (await (
@@ -157,7 +158,7 @@ test(`un pago sandbox con ${pizza} crea tres unidades y conserva sus cronómetro
     expect(new Set(before.map((u) => u.id)).size).toBe(3);
     expect(new Set(before.map((u) => u.startedAt)).size).toBe(3);
     await chef.reload();
-    await expect(order.getByRole("timer")).toHaveCount(3);
+    await expect(order.getByRole("timer", { name: /^Tiempo de / })).toHaveCount(3);
     expect((await readUnits()).map((u) => u.endsAt)).toEqual(
       before.map((u) => u.endsAt),
     );
@@ -190,7 +191,7 @@ test(`un pago sandbox con ${pizza} crea tres unidades y conserva sus cronómetro
     await kitchen.setOffline(false);
     for (let i = 2; i >= 0; i--) {
       await order.getByRole("button", { name: "Marcar lista" }).first().click();
-      await expect(order.getByRole("timer")).toHaveCount(i);
+      await expect(order.getByRole("timer", { name: /^Tiempo de / })).toHaveCount(i);
     }
     await order
       .getByRole("button", { name: "Pedido listo", exact: true })
