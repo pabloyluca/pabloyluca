@@ -1465,3 +1465,65 @@
 .pl-track .pl-primary { color: #fffaf1; }
 .pl-test-pay button:not(.pl-primary) { border: 1px solid var(--line); color: var(--forest); border-radius: 24px; background: transparent; }
 .pl-test-pay h2, .pl-test-pay p { margin: .25rem 0; }
+
+/* Acceso al carrito y perfil */
+.pl-footer > div { flex-wrap: wrap; padding-block: 12px; }
+.pl-store .pl-text-action,.pl-dialog .pl-text-action {
+  display:inline-flex; align-items:center; justify-content:center; gap:7px;
+  min-height:44px; border:none; background:none; color:var(--forest);
+  font-size:13px; text-decoration:underline; text-underline-offset:3px;
+}
+.pl-profile .pl-text-action svg,.pl-return svg { width:18px; height:18px; }
+.pl-profile-tabs { display:flex; gap:4px; padding:4px; background:#eee9d8; border-radius:24px; margin-bottom:20px; }
+.pl-profile-tabs button { border:none; background:none; border-radius:22px; flex:1; font-size:13px; font-weight:600; min-height:42px; padding:4px; }
+.pl-profile-tabs [aria-pressed=true] { background:var(--forest); color:var(--surface); }
+.pl-profile fieldset,.pl-profile article { border:1px solid var(--line); border-radius:14px; padding:16px; min-width:0; margin:0 0 14px; }
+.pl-profile legend { font-weight:600; color:var(--forest); }
+.pl-profile article small,.pl-remember small { display:block; margin-top:4px; color:var(--muted); }
+.pl-profile .pl-field { margin:0 0 14px; }
+.pl-profile .pl-primary,.pl-return .pl-primary { width:100%; margin-block:8px; }
+.pl-profile input[readonly] { background:#f2efdf; }
+.pl-return { text-align:center; }
+.pl-return img { width:146px; height:116px; object-fit:contain; mix-blend-mode:multiply; }
+.pl-return p { margin:8px auto 18px; max-width:310px; }
+.pl-return ul { list-style:none; width:fit-content; text-align:left; margin:0 auto 14px; padding:0; }
+.pl-return li { display:flex; gap:12px; align-items:center; margin-top:10px; font-size:14px; color:var(--forest); }
+.pl-return small { font-size:12px; }
+.pl-guest,.pl-remember { display:block; font-size:14px; margin-block:14px; accent-color:var(--forest); }
+.pl-remember { padding:14px; background:#eee9d8; border-radius:12px; }
+.pl-nav .pl-account { margin-right:-24px; }
+@media (min-width:681px) {
+  .pl-store[data-cart=true] .pl-header { position:sticky; top:0; z-index:8; box-shadow:0 3px 14px #153d2812; }
+  .pl-store[data-cart=true] .pl-nav { height:72px; }
+  .pl-store[data-cart=true] .pl-brand img { width:114px; }
+  .pl-menu { scroll-margin-top:76px; }
+  .pl-cart-button { white-space:nowrap; }
+}
+@media (min-width:681px) and (max-width:940px) {
+  .pl-nav,.pl-nav nav { gap:14px; }
+  .pl-nav .pl-account { margin-right:0; }
+  .pl-nav nav button,.pl-nav nav a { font-size:12px; }
+  .pl-cart-button { padding:9px; gap:5px; font-size:12px!important; }
+  .pl-brand img { width:104px; }
+}
+@media (max-width:680px) {
+  .pl-nav .pl-account { margin:0 0 0 auto; }
+  .pl-store:has(.pl-float-cart) { padding-bottom:calc(92px + env(safe-area-inset-bottom)); }
+  .pl-store:has(.pl-float-cart) .pl-cart-button { display:none; }
+  .pl-store .pl-float-cart { bottom:calc(10px + env(safe-area-inset-bottom)); padding:9px 10px 9px 16px; color:var(--paper)!important; font-size:14px; gap:14px; }
+  .pl-float-cart[data-offline=true] { bottom:calc(70px + env(safe-area-inset-bottom)); }
+  .pl-store:has(.pl-float-cart[data-offline=true]) { padding-bottom:calc(150px + env(safe-area-inset-bottom)); }
+  .pl-bag { position:relative; display:flex; }
+  .pl-bag b { position:absolute; right:-9px; top:-6px; }
+  .pl-view { margin-left:auto; background:var(--paper); color:var(--forest); padding:11px 13px; display:flex; gap:6px; align-items:center; border-radius:40px; white-space:nowrap; }
+  .pl-store:has(.pl-float-cart) .pl-toast { bottom:calc(82px + env(safe-area-inset-bottom)); }
+  .pl-store:has(.pl-float-cart) .pl-toast[data-item=true] { display:none; }
+}
+@media (max-width:389px) {
+  .pl-store .pl-float-cart { left:8px; right:8px; font-size:12px; }
+  .pl-view { padding:11px 9px; gap:3px; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .pl-bag b,.pl-cart-button b { animation:pl-added .3s ease-out; }
+}
+@keyframes pl-added { 50% { transform:scale(1.22); } }

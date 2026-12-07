@@ -154,13 +154,14 @@ export async function quote(
   v: Pick<z.infer<typeof orderInput>, "items" | "mode" | "address" | "postcode" | "zoneId" | "promoCode" | "expectedTotal">,
   excludeOrder: string | null = null,
   source: "store" | "whatsapp" | "marketplace" | "pos" = "store",
+  previewItemsOnly = false,
 ) {
   const web = source === "store";
   if (web || source === "whatsapp") await checkTakingPayments(d);
   const s = await settings(d);
   if (web) requireState(s.directEnabled ?? simulator(), "El canal de pedidos directos está cerrado.");
   requireState(s.open, "La cocina está cerrada.");
-  if (source !== "pos") requireState(s[v.mode], "La modalidad de entrega está desactivada.");
+  if (source !== "pos") requireState(previewItemsOnly ? s.pickup || s.delivery : s[v.mode], "La modalidad de entrega está desactivada.");
   const quantity = v.items.reduce((sum, x) => sum + x.quantity, 0);
   requireState(quantity <= 50, "El pedido supera el máximo de 50 pizzas.", 422);
   const busy = await d.query<{ n: number }>(
@@ -354,6 +355,7 @@ export async function checkout(
   raw: CheckoutInput,
   key: string,
   channel: "store" | "whatsapp" = "store",
+  customerId?: string,
 ): Promise<CheckoutResult> {
   const v = orderInput.parse(raw);
   requireState(
@@ -419,6 +421,10 @@ export async function checkout(
         ],
       )
     )[0];
+    if (customerId && channel === "store") {
+      await d.query("select set_config('pl.customer_id',$1,true)", [customerId]);
+      await d.query("insert into customer_orders(order_id,user_id) values($1,$2)", [created.id,customerId]);
+    }
     await writeOrderItems(d, created.id, { lines, quantity, s });
     await signal(d, "public", "staff");
     return created;

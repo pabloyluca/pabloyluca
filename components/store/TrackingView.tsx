@@ -14,6 +14,9 @@ export function TrackingView({
   token: string;
   publicKey?: string;
 }) {
+  const [proof, setProof] = useState("");
+  const [remembered, setRemembered] = useState(false);
+  const [rememberError, setRememberError] = useState(false);
   const [order, setOrder] = useState<Tracking | null>(null);
   const [error, setError] = useState("");
   const [online, setOnline] = useState(true);
@@ -35,6 +38,19 @@ export function TrackingView({
               sessionStorage.getItem("pl:submitted-cart") || "null",
             );
             if (purchase?.token === token) {
+              if (
+                paid &&
+                result.paymentStatus === "approved" &&
+                !(
+                  "globalPrivacyControl" in navigator &&
+                  navigator.globalPrivacyControl
+                )
+              ) {
+                const key = JSON.parse(
+                  sessionStorage.getItem("pl:pending-checkout") || "null",
+                )?.key;
+                if (key) setProof(key);
+              }
               if (paid && localStorage.getItem(CART_KEY) === purchase.cart)
                 localStorage.removeItem(CART_KEY);
               sessionStorage.removeItem("pl:submitted-cart");
@@ -93,7 +109,8 @@ export function TrackingView({
     };
   }, [order?.attempt, order?.paymentStatus, online, token, refresh]);
   const cancelReason: Record<string, string> = {
-    not_created: "Mercado Pago no pudo iniciar el pago. La reserva quedó liberada.",
+    not_created:
+      "Mercado Pago no pudo iniciar el pago. La reserva quedó liberada.",
     rejected:
       "El proveedor rechazó el pago. Puedes volver al menú para intentarlo de nuevo.",
     expired: "La reserva venció antes de confirmar el pago.",
@@ -141,6 +158,42 @@ export function TrackingView({
               <span>Pedido #{String(order.number).padStart(4, "0")}</span>
               <strong>{statusNames[order.status]}</strong>
             </div>
+            {proof && (
+              <div className="pl-remember">
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={remembered}
+                    onChange={async (e) => {
+                      const checked = e.target.checked;
+                      setRememberError(false);
+                      try {
+                        await requestJson("/api/customer", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify(
+                            checked
+                              ? { action: "remember", token, key: proof }
+                              : { action: "forget" },
+                          ),
+                        });
+                        setRemembered(checked);
+                      } catch {
+                        setRememberError(true);
+                      }
+                    }}
+                  />{" "}
+                  Recordar este dispositivo durante 180 días
+                </label>
+                <small>
+                  Usaremos una cookie para ofrecerte guardar tus datos en la
+                  próxima compra. Puedes quitarla al pie del menú.
+                </small>
+                {rememberError && (
+                  <small role="alert">No pudimos guardar tu preferencia.</small>
+                )}
+              </div>
+            )}
             <p className="pl-track-mode">
               {order.mode === "pickup" ? (
                 <MapPin size={18} />
@@ -169,9 +222,20 @@ export function TrackingView({
               {order.refunded > 0 && (
                 <p>Importe revertido {money(order.refunded)} MXN</p>
               )}
-              {order.estimatedAt && !["cancelled","review"].includes(order.status) && <p>
-                {order.mode === "pickup" ? "Recolección estimada" : "Entrega estimada"} · {new Date(order.estimatedAt).toLocaleTimeString("es-MX",{timeZone:"America/Cancun",hour:"2-digit",minute:"2-digit"})}
-              </p>}
+              {order.estimatedAt &&
+                !["cancelled", "review"].includes(order.status) && (
+                  <p>
+                    {order.mode === "pickup"
+                      ? "Recolección estimada"
+                      : "Entrega estimada"}{" "}
+                    ·{" "}
+                    {new Date(order.estimatedAt).toLocaleTimeString("es-MX", {
+                      timeZone: "America/Cancun",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                  </p>
+                )}
               {order.eta && (
                 <p>
                   Salida estimada del horno ·{" "}
@@ -192,8 +256,15 @@ export function TrackingView({
               />
             )}
             {order.status === "pending" &&
-              (!order.attempt || (order.flow === "pro" && (!order.paymentId || ["rejected","cancelled"].includes(order.paymentStatus)))) &&
-              ["pending","rejected","cancelled"].includes(order.paymentStatus) && (
+              (!order.attempt ||
+                (order.flow === "pro" &&
+                  (!order.paymentId ||
+                    ["rejected", "cancelled"].includes(
+                      order.paymentStatus,
+                    )))) &&
+              ["pending", "rejected", "cancelled"].includes(
+                order.paymentStatus,
+              ) && (
                 <a className="pl-back" href={"/pago/" + token}>
                   Continuar al pago
                 </a>

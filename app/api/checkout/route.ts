@@ -1,3 +1,4 @@
+import { customer } from "@/lib/customer-auth";
 import { z } from "zod";
 import { createOrder, createPaymentPreference } from "@/lib/lu/tools";
 import { api, json, body, budget, sameOrigin } from "@/lib/http";
@@ -7,7 +8,9 @@ export const POST = api(async (req) => {
   await budget(req, "checkout", 40, 600);
   const key = z.string().uuid().parse(req.headers.get("idempotency-key"));
   const input = await body(req);
-  const order = await createOrder(input, key, "store");
+  const identity =
+    req.headers.get("x-pl-profile") === "1" ? await customer() : null;
+  const order = await createOrder(input, key, "store", identity?.id);
   afterWrite();
   return json(
     {

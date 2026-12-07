@@ -22,7 +22,10 @@ import type {
 import { Dialog } from "./Dialog";
 import { linePrice, cartQuote, money, requestJson } from "./utils";
 
+import type { CustomerProfile } from "@/lib/customer";
+
 interface Props {
+  profile: CustomerProfile | null;
   menu: Menu;
   cart: CartLine[];
   onClose: () => void;
@@ -33,6 +36,7 @@ interface Props {
   online: boolean;
 }
 export function Cart({
+  profile,
   menu,
   cart,
   onClose,
@@ -46,7 +50,11 @@ export function Cart({
   const [mode, setMode] = useState<Mode>(
     menu.settings.pickup ? "pickup" : "delivery",
   );
-  const [postcode, setPostcode] = useState("");
+  const [guest, setGuest] = useState(false);
+  const saved = guest ? null : profile;
+  const [addressIndex, setAddressIndex] = useState(0);
+  const preferred = saved?.addresses[addressIndex];
+  const [postcode, setPostcode] = useState(preferred?.postcode ?? "");
   const [zoneChoice, setZoneChoice] = useState("");
   const [promo, setPromo] = useState("");
   const [code, setCode] = useState("");
@@ -161,7 +169,13 @@ export function Cart({
                 status.paymentStatus,
               )))
         ) {
-          window.location.assign((status.flow === "pro" && !status.paymentId && status.status === "pending" ? "/pago/" : "/seguimiento/") + prior.token);
+          window.location.assign(
+            (status.flow === "pro" &&
+            !status.paymentId &&
+            status.status === "pending"
+              ? "/pago/"
+              : "/seguimiento/") + prior.token,
+          );
           return;
         }
       }
@@ -190,6 +204,7 @@ export function Cart({
           headers: {
             "Content-Type": "application/json",
             "Idempotency-Key": key,
+            ...(saved ? { "X-PL-Profile": "1" } : {}),
           },
           body: JSON.stringify(input),
         },
@@ -272,7 +287,12 @@ export function Cart({
           </div>
         ) : (
           <>
-            {!!menu.settings.minimumWeb && <p>Pedido mínimo después de descuentos · {money(menu.settings.minimumWeb)} MXN, antes del envío.</p>}
+            {!!menu.settings.minimumWeb && (
+              <p>
+                Pedido mínimo después de descuentos ·{" "}
+                {money(menu.settings.minimumWeb)} MXN, antes del envío.
+              </p>
+            )}
             {step === "cart" ? (
               <>
                 <ul className="pl-cart-lines">
@@ -365,6 +385,25 @@ export function Cart({
                   <ArrowLeft size={14} />
                   Volver al carrito
                 </button>
+                {profile && (
+                  <label className="pl-guest">
+                    <input
+                      type="checkbox"
+                      checked={guest}
+                      onChange={(e) => {
+                        setGuest(e.target.checked);
+                        setAddressIndex(0);
+                        setZoneChoice("");
+                        setPostcode(
+                          e.target.checked
+                            ? ""
+                            : (profile.addresses[0]?.postcode ?? ""),
+                        );
+                      }}
+                    />{" "}
+                    Comprar como invitado sin usar mi perfil
+                  </label>
+                )}
                 <details className="pl-checkout-items">
                   <summary>
                     Ver pizzas y personalizaciones (
@@ -428,6 +467,8 @@ export function Cart({
                   Nombre
                   <input
                     name="name"
+                    key={"name-" + String(guest)}
+                    defaultValue={saved?.name}
                     required
                     autoComplete="name"
                     minLength={2}
@@ -439,6 +480,8 @@ export function Cart({
                     Teléfono
                     <input
                       name="phone"
+                      key={"phone-" + String(guest)}
+                      defaultValue={saved?.phone}
                       required
                       type="tel"
                       autoComplete="tel"
@@ -450,18 +493,54 @@ export function Cart({
                     Correo para recibir el comprobante (opcional)
                     <input
                       name="email"
+                      key={"email-" + String(guest)}
+                      defaultValue={saved?.email}
                       type="email"
                       autoComplete="email"
                       maxLength={180}
                     />
                   </label>
                 </div>
-                {mode === "pickup" && menu.settings.pickupLocation && <p>Recolección en {menu.settings.pickupLocation}</p>}
-                {Boolean(mode === "pickup" ? menu.settings.pickupMinutes : menu.settings.deliveryMinutes) && (
-                  <p>{mode === "pickup" ? "Recolección" : "Entrega"} estimada en {mode === "pickup" ? menu.settings.pickupMinutes : menu.settings.deliveryMinutes} min.</p>
+                {mode === "pickup" && menu.settings.pickupLocation && (
+                  <p>Recolección en {menu.settings.pickupLocation}</p>
+                )}
+                {Boolean(
+                  mode === "pickup"
+                    ? menu.settings.pickupMinutes
+                    : menu.settings.deliveryMinutes,
+                ) && (
+                  <p>
+                    {mode === "pickup" ? "Recolección" : "Entrega"} estimada en{" "}
+                    {mode === "pickup"
+                      ? menu.settings.pickupMinutes
+                      : menu.settings.deliveryMinutes}{" "}
+                    min.
+                  </p>
                 )}
                 {mode === "delivery" && (
                   <>
+                    {saved && saved.addresses.length > 0 && (
+                      <label className="pl-field">
+                        Mis direcciones
+                        <select
+                          value={addressIndex}
+                          onChange={(e) => {
+                            const index = Number(e.target.value);
+                            setAddressIndex(index);
+                            setPostcode(saved.addresses[index]?.postcode ?? "");
+                            setZoneChoice("");
+                          }}
+                        >
+                          {saved.addresses.map((a, i) => (
+                            <option key={i} value={i}>
+                              {a.address} · {a.exterior}
+                              {i === 0 ? " (preferida)" : ""}
+                            </option>
+                          ))}
+                          <option value={-1}>Otra dirección</option>
+                        </select>
+                      </label>
+                    )}
                     <label className="pl-field">
                       Código postal
                       <input
@@ -509,6 +588,8 @@ export function Cart({
                         required
                         minLength={5}
                         name="address"
+                        key={"address-" + String(guest) + addressIndex}
+                        defaultValue={preferred?.address}
                         autoComplete="street-address"
                         maxLength={250}
                         placeholder="Calle y colonia"
@@ -516,15 +597,31 @@ export function Cart({
                     </label>
                     <label className="pl-field">
                       Número exterior
-                      <input name="exterior" required maxLength={20} />
+                      <input
+                        name="exterior"
+                        key={"exterior-" + String(guest) + addressIndex}
+                        defaultValue={preferred?.exterior}
+                        required
+                        maxLength={20}
+                      />
                     </label>
                     <label className="pl-field">
                       Número interior <span>Opcional</span>
-                      <input name="interior" maxLength={20} />
+                      <input
+                        name="interior"
+                        key={"interior-" + String(guest) + addressIndex}
+                        defaultValue={preferred?.interior}
+                        maxLength={20}
+                      />
                     </label>
                     <label className="pl-field">
                       Referencias de entrega <span>Opcional</span>
-                      <input name="references" maxLength={250} />
+                      <input
+                        name="references"
+                        key={"references-" + String(guest) + addressIndex}
+                        defaultValue={preferred?.references}
+                        maxLength={250}
+                      />
                     </label>
                   </>
                 )}
@@ -541,7 +638,8 @@ export function Cart({
                   disabled={
                     blocked ||
                     busy ||
-                    quote.subtotal - quote.discount < (menu.settings.minimumWeb ?? 0) ||
+                    quote.subtotal - quote.discount <
+                      (menu.settings.minimumWeb ?? 0) ||
                     !validMode ||
                     (mode === "delivery" && !zone)
                   }
@@ -561,12 +659,13 @@ export function Cart({
                   ? "Sin conexión. Recupera la red para continuar."
                   : !menu.settings.open
                     ? "La cocina está cerrada. Conservaremos tu carrito."
-                    : menu.paymentNotice && step === "checkout" ? menu.paymentNotice
-                    : menu.settings.directEnabled === false
-                      ? "El canal de pedidos directos está cerrado."
-                      : invalid
-                        ? "Revisa los productos que cambiaron antes de continuar."
-                        : "La cocina todavía no tiene modalidades de entrega activas."}
+                    : menu.paymentNotice && step === "checkout"
+                      ? menu.paymentNotice
+                      : menu.settings.directEnabled === false
+                        ? "El canal de pedidos directos está cerrado."
+                        : invalid
+                          ? "Revisa los productos que cambiaron antes de continuar."
+                          : "La cocina todavía no tiene modalidades de entrega activas."}
               </p>
             )}
             {error && (

@@ -6,7 +6,7 @@ import { readdir, readFile } from "node:fs/promises";
 test("permisos PostgreSQL reales para anónimo, cliente, KITCHEN, ADMIN y OWNER con identidad Auth local", async () => {
   const pg = await PGlite.create();
   try {
-    await pg.exec(`create role anon; create role authenticated; create schema auth; create table auth.users(id uuid primary key);
+    await pg.exec(`create role anon; create role authenticated; create role pl_web_checkout; create schema auth; create table auth.users(id uuid primary key);
     create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
     grant usage on schema auth to anon,authenticated;
     grant select,insert,update,delete on all tables in schema public to anon,authenticated;
@@ -44,6 +44,8 @@ test("permisos PostgreSQL reales para anónimo, cliente, KITCHEN, ADMIN y OWNER 
       );
       assert.equal(rows.rows.map((r) => r.topic).join(","), want);
       for (const table of [
+        "customer_preferences",
+        "customer_orders",
         "orders",
         "payments",
         "finance_sales",
@@ -78,6 +80,17 @@ test("permisos PostgreSQL reales para anónimo, cliente, KITCHEN, ADMIN y OWNER 
       }
       await pg.exec("reset role");
     }
+    // El pool del checkout recibe únicamente el contexto de la identidad verificada.
+    const buyer = "00000000-0000-4000-8300-000000000001";
+    const other = "00000000-0000-4000-8300-000000000002";
+    await pg.query("insert into auth.users(id) values($1),($2)", [buyer, other]);
+    await pg.query("insert into customer_preferences(user_id,name) values ($1,'Ana'),($2,'Bea')", [buyer, other]);
+    await pg.exec("set role pl_web_checkout");
+    assert.equal((await pg.query("select * from customer_preferences")).rows.length, 0);
+    await pg.query("select set_config('pl.customer_id',$1,false)", [buyer]);
+    assert.deepEqual((await pg.query("select name from customer_preferences")).rows,[{name:"Ana"}]);
+    await assert.rejects(pg.query("update customer_preferences set user_id=$1", [other]), /row-level security/);
+    await pg.exec("reset role");
   } finally {
     await pg.close();
   }

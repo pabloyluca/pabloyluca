@@ -14,9 +14,12 @@ import {
   Pizza,
   ShoppingBag,
   Wheat,
+  UserRound,
 } from "lucide-react";
 import { Live, useDoughExpiry } from "@/components/Live";
 import type { CartLine, Menu } from "@/lib/contracts";
+import type { CustomerSession } from "@/lib/customer";
+import { customerAction, Invitation, Profile } from "./Customer";
 import { Cart } from "./Cart";
 import { Dialog } from "./Dialog";
 import { ProductCard } from "./ProductCard";
@@ -46,6 +49,13 @@ export function Storefront({
   initial: Menu;
   sandbox: boolean;
 }) {
+  const [session, setSession] = useState<CustomerSession>({
+    enabled: false,
+    returning: false,
+    profile: null,
+  });
+  const [panel, setPanel] = useState<"profile" | "invite" | null>(null);
+  const dismissed = useRef(false);
   const [menu, setMenu] = useState(initial);
   const [cart, setCart] = useState<CartLine[]>([]);
   const [restored, setRestored] = useState(false);
@@ -56,6 +66,59 @@ export function Storefront({
   const [info, setInfo] = useState<Info>(null);
   const [toast, setToast] = useState("");
   const [postcode, setPostcode] = useState("");
+  useEffect(() => {
+    const controller = new AbortController();
+    const result = new URLSearchParams(location.search).get("perfil");
+
+    if (result === "error")
+      setToast("No se pudo entrar con Google. Puedes seguir como invitado.");
+    requestJson<CustomerSession>("/api/customer", { signal: controller.signal })
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        if (result) {
+          const url = new URL(location.href);
+          url.searchParams.delete("perfil");
+          history.replaceState(history.state, "", url);
+        }
+        setSession(data);
+        if (result === "ok" && data.profile) {
+          setPanel("profile");
+          try {
+            localStorage.setItem("pl:identity", String(Date.now()));
+          } catch {}
+        }
+      })
+      .catch(() => {});
+    const logout = (event: StorageEvent) => {
+      if (event.key === "pl:identity") {
+        location.reload();
+        return;
+      }
+      if (event.key === "pl:logout") {
+        controller.abort();
+        setSession((old) => ({ ...old, profile: null, returning: false }));
+        setOpenCart(false);
+        setPanel(null);
+      }
+    };
+    const restoredPage = (e: PageTransitionEvent) => {
+      if (e.persisted) location.reload();
+    };
+    window.addEventListener("storage", logout);
+    window.addEventListener("pageshow", restoredPage);
+    return () => {
+      controller.abort();
+      window.removeEventListener("storage", logout);
+      window.removeEventListener("pageshow", restoredPage);
+    };
+  }, []);
+  function dismiss() {
+    dismissed.current = true;
+    try {
+      sessionStorage.setItem("pl:dismissed", "1");
+    } catch {}
+    setPanel(null);
+  }
   const loadingVersion = useRef(0);
   const refresh = useCallback(() => {
     const version = ++loadingVersion.current;
@@ -147,9 +210,21 @@ export function Storefront({
       setOpenCart(true);
     } else {
       setCart((previous) => [...previous, line]);
-      setToast(
-        `${line.quantity === 1 ? selected?.name : `${line.quantity} × ${selected?.name}`} en tu carrito`,
-      );
+      let invite =
+        session.enabled &&
+        session.returning &&
+        !session.profile &&
+        !dismissed.current;
+      try {
+        invite = invite && !sessionStorage.getItem("pl:dismissed");
+      } catch {}
+      if (invite) {
+        setToast("");
+        setPanel("invite");
+      } else
+        setToast(
+          `${line.quantity === 1 ? selected?.name : `${line.quantity} × ${selected?.name}`} en tu carrito`,
+        );
     }
     setEditor(null);
   }
@@ -202,7 +277,7 @@ export function Storefront({
     </>
   );
   return (
-    <main className="pl-store" id="inicio">
+    <main className="pl-store" id="inicio" data-cart={count > 0}>
       <Live audience="public" />
       <header className="pl-header">
         <div className="pl-wrap pl-nav">
@@ -233,6 +308,15 @@ export function Storefront({
             <button onClick={() => setInfo("about")}>Nuestra pizza</button>
             <button onClick={() => setInfo("zones")}>Zona de entrega</button>
           </nav>
+          {session.profile && (
+            <button
+              className="pl-icon-btn pl-account"
+              aria-label="Mi perfil"
+              onClick={() => setPanel("profile")}
+            >
+              <UserRound size={21} />
+            </button>
+          )}
           <button
             type="button"
             className="pl-cart-button"
@@ -240,8 +324,8 @@ export function Storefront({
             aria-label={`Carrito (${count})`}
           >
             <ShoppingBag size={18} />
-            <span>Carrito</span>
-            <b>{count}</b>
+            <span>{count ? money(total) + " MXN" : "Carrito"}</span>
+            <b key={count}>{count}</b>
           </button>
         </div>
       </header>
@@ -303,7 +387,8 @@ export function Storefront({
           </div>
           <p>
             <Pizza size={15} />
-            Pizzas artesanales · Diámetro objetivo de 30 cm <span>·</span> Precios en MXN
+            Pizzas artesanales · Diámetro objetivo de 30 cm <span>·</span>{" "}
+            Precios en MXN
           </p>
         </div>
         {products.length ? (
@@ -353,24 +438,79 @@ export function Storefront({
           <span>
             <MapPin size={15} /> Huayacán · Cancún, México
           </span>
+          {session.enabled && !session.profile && (
+            <form action="/api/customer/login" method="post">
+              <button className="pl-text-action">Continuar con Google</button>
+            </form>
+          )}
+          {session.returning && (
+            <button
+              className="pl-text-action"
+              onClick={async () => {
+                try {
+                  await customerAction({ action: "forget" });
+                  setSession({ ...session, returning: false });
+                } catch {
+                  setToast("Intenta de nuevo.");
+                }
+              }}
+            >
+              Olvidar este dispositivo
+            </button>
+          )}
           {sandbox && <small>Sandbox · pedidos de prueba</small>}
         </div>
       </footer>
-      {count > 0 && !openCart && !editor && !info && (
-        <button type="button" className="pl-float-cart" onClick={gotoCart}>
-          <ShoppingBag size={19} />
-          <b>{count}</b>
-          <span>Ver carrito</span>
-          <strong>{money(total)}</strong>
-          <ArrowRight size={16} />
+      {count > 0 && !openCart && !editor && !info && !panel && (
+        <button
+          type="button"
+          className="pl-float-cart"
+          data-offline={!online}
+          onClick={gotoCart}
+        >
+          <span className="pl-bag" aria-hidden="true">
+            <ShoppingBag size={22} />
+            <b key={count}>{count}</b>
+          </span>
+          <span aria-live="polite">
+            {count} {count === 1 ? "pizza" : "pizzas"} ·{" "}
+            <strong>{money(total)} MXN</strong>
+          </span>
+          <span className="pl-view">
+            Ver carrito <ArrowRight size={16} />
+          </span>
         </button>
       )}
-      {toast && !openCart && !editor && !info && (
-        <div className="pl-toast" role="status">
-          <Check size={17} />
+      {toast && !openCart && !editor && !info && !panel && (
+        <div
+          className="pl-toast"
+          role="status"
+          data-item={toast.endsWith("en tu carrito")}
+        >
+          {toast.endsWith("en tu carrito") && <Check size={17} />}
           {toast}
-          <button onClick={gotoCart}>Ver carrito</button>
         </div>
+      )}
+      {panel === "invite" && <Invitation close={dismiss} />}
+      {panel === "profile" && session.profile && (
+        <Profile
+          profile={session.profile}
+          close={() => setPanel(null)}
+          hasCart={!!count}
+          onSave={(profile) =>
+            setSession({
+              ...session,
+              profile,
+              returning: !!profile && session.returning,
+            })
+          }
+          onReorder={(items, current) => {
+            setMenu(current);
+            setCart(items);
+            setPanel(null);
+            gotoCart();
+          }}
+        />
       )}
       {selected && editor && (
         <ProductEditor
@@ -395,6 +535,7 @@ export function Storefront({
       )}
       {openCart && (
         <Cart
+          profile={session.profile}
           menu={menu}
           sandbox={sandbox}
           cart={cart}
@@ -439,7 +580,8 @@ export function Storefront({
                 />
                 <h3>Pizza artesanal en Huayacán</h3>
                 <p>
-                  Estiramos cada pizza a mano con un diámetro objetivo de 30 cm. Cada una entra al horno cuando la pides.
+                  Estiramos cada pizza a mano con un diámetro objetivo de 30 cm.
+                  Cada una entra al horno cuando la pides.
                 </p>
                 <p>
                   Elige tu pizza en el menú, revisa sus ingredientes y dinos

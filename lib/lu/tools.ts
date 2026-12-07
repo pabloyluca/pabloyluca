@@ -70,9 +70,10 @@ export async function createOrder(
   input: CheckoutInput,
   idempotencyKey: string,
   channel: "store" | "whatsapp" = "whatsapp",
+  customerId?: string,
 ) {
   checkPaymentSetup(channel);
-  return checkout(input, idempotencyKey, channel);
+  return checkout(input, idempotencyKey, channel, customerId);
 }
 export { createPaymentPreference } from "../integrations/mercadopago";
 export async function requestHumanSupport(contact: string, reason: string) {
