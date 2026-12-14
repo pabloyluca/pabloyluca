@@ -173,6 +173,9 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: clamp(6px, 1.7vw, 22px);
 }
+.pl-partner-grid > .pl-partner:only-child {
+  grid-column: 2;
+}
 .pl-partner {
   display: flex;
   flex-direction: column;

@@ -97,3 +97,34 @@ test("el CMS persiste y publica canales independientes de la cocina", async ({
     await admin.close();
   }
 });
+
+test("una sola plataforma queda centrada en móvil y escritorio", async ({ page, baseURL }) => {
+  if (!baseURL || new URL(baseURL).hostname !== "127.0.0.1") throw Error("Se requiere el sandbox local.");
+  await page.request.post("/api/auth/login", { form: {
+    email: process.env.SANDBOX_OWNER_EMAIL!, password: process.env.SANDBOX_OWNER_PASSWORD!,
+  } });
+  await page.goto("/admin?section=cms");
+  await page.getByRole("button", { name: "Canales de venta" }).click();
+  const toggles = ["Uber Eats", "DiDi Food"].map(name => page.locator("section.op-panel")
+    .filter({ has: page.getByRole("heading", { name, exact: true }) }).getByLabel("Mostrar tarjeta"));
+  const original = await Promise.all(toggles.map(toggle => toggle.isChecked()));
+  const save = () => page.getByRole("button", { name: "Guardar canales" }).click();
+  const store = await page.context().newPage();
+  try {
+    for (const toggle of toggles) await toggle.uncheck();
+    await save();
+    await expect(page.getByText("Canales guardados.")).toBeVisible();
+    await store.goto("/");
+    await expect(store.locator(".pl-partner")).toHaveCount(1);
+    for (const width of [390, 1440]) {
+      await store.setViewportSize({ width, height: 900 });
+      const card = await store.locator(".pl-partner-rappi").boundingBox();
+      const row = await store.locator(".pl-partner-grid").boundingBox();
+      expect(Math.abs(card!.x + card!.width / 2 - row!.x - row!.width / 2)).toBeLessThan(1);
+    }
+  } finally {
+    for (const [i, toggle] of toggles.entries()) await toggle.setChecked(original[i]);
+    await save();
+    await store.close();
+  }
+});
