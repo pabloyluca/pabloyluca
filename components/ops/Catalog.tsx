@@ -51,7 +51,7 @@ const notificationNames: Record<string, string> = {
   daily_summary: "Resumen diario",
   payment_error: "Error de pago",
 };
-export function Catalog({ data, mutate, busy }: Props & { busy: boolean }) {
+export function Catalog({ data, mutate, busy, isAdmin }: Props & { busy: boolean; isAdmin: boolean }) {
   const [tab, setTab] = useState<(typeof tabs)[number]>("Pizzas"),
     [search, setSearch] = useState(""),
     [editor, setEditor] = useState<Product | "new" | null>(null),
@@ -79,6 +79,7 @@ export function Catalog({ data, mutate, busy }: Props & { busy: boolean }) {
               : ""}
           </button>
         ))}
+        {isAdmin && <a className="op-secondary" href="/admin/seo-social">SEO &amp; Social Sharing</a>}
       </div>
       {tab === "Pizzas" ? (
         <>

@@ -4,6 +4,8 @@ import { existsSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 if (existsSync(".env.local")) process.loadEnvFile(".env.local");
+process.env.SANDBOX_ADMIN_EMAIL ??= "social-admin@pablo.test";
+process.env.SANDBOX_ADMIN_PASSWORD ??= randomUUID();
 process.env.PL_QA_STUDIO_TOKEN ??= randomUUID();
 const baseURL = "http://127.0.0.1:3218";
 const chrome =

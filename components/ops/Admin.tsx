@@ -306,7 +306,7 @@ export function Admin({ sandbox, hasTestKitchen, showGateway, isAdmin }: { isAdm
               {section === "pos" && <Pos canEditIncome={isAdmin} data={data} reload={reload} />}
               {section === "orders" && <Orders canEditIncome={isAdmin} mutate={mutate} data={data} hasTestKitchen={hasTestKitchen} />}
               {section === "cms" && (
-                <Catalog data={data} mutate={mutate} busy={busy} />
+                <Catalog isAdmin={isAdmin} data={data} mutate={mutate} busy={busy} />
               )}
               {section === "recipes" && <Recipes data={data} mutate={mutate} />}
               {section === "inventory" && (
