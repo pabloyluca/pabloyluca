@@ -4,10 +4,13 @@ import { db, type DB } from "@/lib/db";
 import { api, body, HttpError, json, managers, sameOrigin, staff } from "@/lib/http";
 import { catalogPosEnabled, isCatalogCMS } from "@/lib/mode";
 import { blocksSchema, designSchema, type Template } from "@/lib/label-studio/model";
-import { labelPdf } from "@/lib/label-studio/pdf";
+import type { PizzaLabel } from "@/lib/domain/label-jobs";
+import { labelPdf, orderPdf, pizzaPng } from "@/lib/label-studio/pdf";
 
 const identity = { id: z.uuid(), revision: z.number().int().positive() };
 const actionSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("orderPreview"), number: z.number().int().positive() }),
+  z.object({ action: z.literal("orderPdf"), number: z.number().int().positive() }),
   z.object({ action: z.literal("create"), id: z.uuid(), design: designSchema }),
   z.object({ action: z.literal("update"), ...identity, design: designSchema }),
   z.object({ action: z.literal("delete"), ...identity }),
@@ -36,6 +39,24 @@ export const POST = api(async req => {
   sameOrigin(req);
   const actor = await manager();
   const input = actionSchema.parse(await body(req));
+  if (input.action === "orderPreview" || input.action === "orderPdf") {
+    const environment = catalogPosEnabled() || process.env.COMMERCE_MODE === "live" ? "PRODUCCION" : "SANDBOX";
+    const rows = await transaction(actor, d => d.query<{ id: string; payload: PizzaLabel }>(
+      `select o.id,j.payload from orders o join sandbox_label_jobs j on o.id=j.order_id
+       where o.number=$1 and j.original and j.payload->>'version'='2' and j.payload->>'environment'=$2
+       and o.status<>'cancelled' and j.state<>'cancelled' order by j.box`, [input.number, environment]));
+    if (!rows.length) throw new HttpError(404, "No hay etiquetas V2 disponibles para ese folio.");
+    const labels = rows.map(row => row.payload);
+    if (input.action === "orderPreview") {
+      const pages = [];
+      for (const label of labels) pages.push((await pizzaPng(label)).toString("base64"));
+      return json({ id: rows[0].id, pages });
+    }
+    return new Response(new Uint8Array(await orderPdf(labels)), { headers: {
+      "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="pedido-${input.number}.pdf"`,
+      "Cache-Control": "private, no-store",
+    } });
+  }
   if (input.action === "pdf" || input.action === "print") {
     const pdf = await labelPdf(input.blocks);
     if (input.action === "pdf") {

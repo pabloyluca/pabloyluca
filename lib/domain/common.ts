@@ -71,7 +71,10 @@ export async function settings(d: DB): Promise<Settings> {
   const r = await d.query<{ value: Settings }>(
     "select value from store_settings where singleton",
   );
-  return r[0].value;
+  const s = r[0].value;
+  // El 1 inicial de la instalación no era un límite elegido por cocina.
+  if (!s.ovenCapacityConfigured && s.ovenCapacity === 1) s.ovenCapacity = 0;
+  return s;
 }
 export const publicSettings = (s: Settings) => ({
   open: s.open,
@@ -92,7 +95,8 @@ export const publicSettings = (s: Settings) => ({
 export const ovenSettings = (s: Settings) => ({
   open: s.open,
   ovenMinutes: s.ovenMinutes,
-  ovenCapacity: s.ovenCapacity,
+  // Las pantallas abiertas antes del hotfix aún comparan el conteo con este número.
+  ovenCapacity: s.ovenCapacity || Number.MAX_SAFE_INTEGER,
   temperature: s.temperature,
 });
 export const baseUnit = (unit: string) =>

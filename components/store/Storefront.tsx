@@ -253,9 +253,6 @@ export function Storefront({
           {online && <button onClick={refresh}>Reintentar</button>}
         </div>
       ) : null}
-      {menu.settings.banner && (
-        <div className="pl-banner">{menu.settings.banner}</div>
-      )}
       <section className="pl-hero">
         <div className="pl-wrap pl-hero-inner">
           <div className="pl-hero-copy">
@@ -287,6 +284,9 @@ export function Storefront({
           </picture>
         </div>
       </section>
+      {menu.settings.banner?.trim() && (
+        <div className="pl-banner">{menu.settings.banner}</div>
+      )}
       <SalesChannels menu={menu} />
       <section
         className="pl-menu pl-wrap"

@@ -107,13 +107,23 @@
 .pl-hamb {
   display: none !important;
 }
-.pl-alert,
-.pl-banner {
+.pl-alert {
   background: var(--forest);
   color: white;
   text-align: center;
   padding: 8px 16px;
   font-size: 0.87rem;
+}
+.pl-banner {
+  background: var(--tomato);
+  color: var(--surface);
+  padding: 11px 16px;
+  text-align: center;
+  font-size: clamp(0.875rem, 1.4vw, 1rem);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 .pl-alert button {
   background: none;
@@ -1128,6 +1138,10 @@
     border: 0;
     background: transparent;
     padding: 10px 16px 0;
+  }
+  .pl-banner {
+    margin: 12px 16px 0;
+    border-radius: 10px;
   }
   .pl-hero:before {
     display: none;

@@ -17,7 +17,7 @@ import {
   writeOrderItems,
 } from "./commerce";
 import { DomainError, lock, requireState, signal } from "./common";
-import { queueLabels } from "./label-jobs";
+import { queueUberLabel } from "./label-jobs";
 
 type Event = {
   event_id: string;
@@ -225,7 +225,7 @@ export async function processUberEvent(event: Event) {
       "update uber_sandbox_orders set state='accepted',accepted_at=now() where external_id=$1",
       [order.id],
     );
-    await queueLabels(d, localId, localId, true);
+    await queueUberLabel(d, localId);
     await signal(d, "staff", "kitchen", "public");
   });
 }

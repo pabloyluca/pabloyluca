@@ -19,3 +19,5 @@ dialog.studio { width:min(1040px,96vw); max-width:none; max-height:92dvh; paddin
 .studio-preview img { width:min(100%,300px); aspect-ratio:2/3; background:white; box-shadow:0 2px 8px #16241a26; }
 .studio .studio-feedback { margin:0; padding:10px 20px; border-top:1px solid var(--op-line); }
 @media(max-width:720px) { .studio .studio-work { grid-template-columns:minmax(0,1fr); } .studio-preview { position:static; } .studio-editor,.studio-preview { padding:14px; } }
+.studio .studio-tabs { padding: 12px 20px 0; }
+.op-app .studio .studio-tabs button[aria-pressed=true] { background: var(--op-ink); color: var(--op-card); }

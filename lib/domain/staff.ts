@@ -103,7 +103,7 @@ const settingSchema = z
     pickup: z.boolean(),
     delivery: z.boolean(),
     ovenMinutes: integer(1, 120),
-    ovenCapacity: integer(1, 100),
+    ovenCapacity: integer(0, 100),
     temperature: integer(30, 600),
     maxActiveUnits: integer(1, 1000),
     limitDough: z.boolean(),
@@ -173,17 +173,23 @@ async function kds(d: DB, action: string, key: string, s: Settings) {
       ["preparing", "baking"].includes(u.order_status),
       "Acepta el pedido antes de manejar el horno.",
     );
+    // mutate ya bloqueó store_settings hasta el fin de esta transacción.
+    // Reanudar una pizza vencida también requiere un espacio disponible.
+    if (s.ovenCapacity > 0 && action !== "unit.ready") {
+      const [oven] = await d.query<{ space: boolean }>(
+        `select bool_or(id=$2) or count(*) < $1::int as space from order_item_units
+         where oven_id='primary' and status='baking' and ends_at > statement_timestamp()`,
+        [s.ovenCapacity, u.id],
+      );
+      requireState(oven.space, "El horno está lleno. No hay espacios disponibles.");
+    }
     if (action === "unit.start") {
       requireState(u.status === "queued", "Esta pizza ya se inició.");
-      const oven = (
-        await d.query<{ id: string; seconds: number; space: boolean }>(
-          `select v.id,v.seconds,v.capacity>(select count(*) from order_item_units x where x.oven_id=v.id and x.status='baking') space from ovens v where v.id='primary' for update`,
-        )
-      )[0];
-      requireState(oven.space, "El horno está lleno. La pizza sigue en cola.");
       await d.query(
-        "update order_item_units set status='baking',oven_id=$2,started_at=now(),ends_at=now()+$3::int*interval '1 second' where id=$1",
-        [u.id, oven.id, oven.seconds],
+        `update order_item_units set status='baking',oven_id='primary',
+         started_at=statement_timestamp(),ends_at=statement_timestamp()+$2::int*interval '1 minute'
+         where id=$1`,
+        [u.id, s.ovenMinutes],
       );
       await d.query(
         "update orders set status='baking',updated_at=now() where id=$1",
@@ -193,7 +199,7 @@ async function kds(d: DB, action: string, key: string, s: Settings) {
       requireState(u.status === "baking", "Esta pizza no está en el horno.");
       if (action === "unit.extend")
         await d.query(
-          "update order_item_units set ends_at=greatest(ends_at,now())+interval '1 minute' where id=$1",
+          "update order_item_units set ends_at=greatest(ends_at,statement_timestamp())+interval '1 minute' where id=$1",
           [u.id],
         );
       else
@@ -974,15 +980,12 @@ export async function mutate(
         updated = {
           ...s,
           ...v,
+          ...(v.ovenCapacity !== undefined && { ovenCapacityConfigured: true }),
           notifications: { ...s.notifications, ...v.notifications },
         };
       await d.query(
         "update store_settings set value=$1::text::jsonb where singleton",
         [JSON.stringify(updated)],
-      );
-      await d.query(
-        "update ovens set capacity=$1,temperature=$2,seconds=$3 where id='primary'",
-        [updated.ovenCapacity, updated.temperature, updated.ovenMinutes * 60],
       );
     } else if (
       action.startsWith("product.") ||

@@ -17,6 +17,7 @@ export default function LabelStudio({ close }: { close: () => void }) {
   const [templates, setTemplates] = useState<Template[]>([]);
   const [selected, setSelected] = useState<Template | null>(null);
   const [design, setDesign] = useState<Design>(blank);
+  const [orders, setOrders] = useState(false);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -99,6 +100,11 @@ export default function LabelStudio({ close }: { close: () => void }) {
   return <dialog ref={dialog} className="studio" aria-labelledby="studio-title" onCancel={e => { e.preventDefault(); dismiss(); }}>
     <header><div><h2 id="studio-title">Editor de etiquetas</h2><small>Beeprt BY-480BT · 4 × 6 pulgadas · 203 dpi</small></div>
       <button type="button" aria-label="Cerrar editor" onClick={dismiss}><X size={21}/></button></header>
+    <div className="studio-actions studio-tabs">
+      <button disabled={busy} aria-pressed={!orders} onClick={() => setOrders(false)}>Plantillas</button>
+      <button disabled={busy} aria-pressed={orders} onClick={() => setOrders(true)}>Etiquetas de pedido</button>
+    </div>
+    {orders ? <OrderLabels/> : <>
     <fieldset disabled={busy} className="studio-work">
       <section className="studio-editor" aria-label="Diseño">
         <div className="studio-library">
@@ -142,5 +148,65 @@ export default function LabelStudio({ close }: { close: () => void }) {
     </fieldset>
     {error && <p className="studio-feedback op-error" role="alert">{error}</p>}
     {notice && <p className="studio-feedback" role="status">{notice}</p>}
+    </>}
   </dialog>;
+}
+
+function OrderLabels() {
+  const [folio, setFolio] = useState("");
+  const [order, setOrder] = useState<{id:string; pages:string[]}>();
+  const [index, setIndex] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const retry = useRef(new Map<string, string>());
+  async function run(action: "orderPreview" | "orderPdf" | "reprint") {
+    if (busy) return;
+    setBusy(true); setError(""); setNotice("");
+    const number = Number(folio);
+    try {
+      if (action === "orderPreview") {
+        setOrder(undefined); setIndex(0);
+        setOrder(await (await request({ action, number })).json());
+      } else if (action === "orderPdf") {
+        const blob = await (await request({ action, number })).blob();
+        const a = document.createElement("a");
+        const url = URL.createObjectURL(blob);
+        a.href = url; a.download = `pedido-${number}.pdf`; a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+      } else if (order) {
+        const requestId = retry.current.get(order.id) ?? crypto.randomUUID();
+        retry.current.set(order.id, requestId);
+        const response = await fetch("/api/ops", { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "order.reprint", payload: { id: order.id, requestId } }) });
+        if (!response.ok) throw Error((await response.json()).error || "No se pudo reimprimir.");
+        retry.current.delete(order.id);
+        setNotice("Reimpresión enviada a la cola Beeprt.");
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo consultar el pedido.");
+    } finally { setBusy(false); }
+  }
+  return <fieldset disabled={busy} className="studio-work">
+    <section className="studio-editor">
+      <label>Folio interno<input type="number" min="1" value={folio} onChange={e => {
+        setFolio(e.target.value); setOrder(undefined); setNotice(""); setError("");
+      }}/></label>
+      <div className="studio-actions">
+        <button disabled={!Number.isSafeInteger(Number(folio)) || Number(folio)<1} onClick={() => run("orderPreview")}>Ver pedido</button>
+        {order && <><button onClick={() => run("orderPdf")}>Descargar PDF</button>
+          <button className="studio-primary" onClick={() => run("reprint")}>Reimprimir pedido ({order.pages.length})</button></>}
+      </div>
+      {error && <p className="op-error" role="alert">{error}</p>}
+      {notice && <p role="status">{notice}</p>}
+    </section>
+    {order && <section className="studio-preview" aria-label="Vista previa del pedido">
+      <div className="studio-actions">
+        <button disabled={!index} onClick={() => setIndex(index-1)}>Anterior</button>
+        <strong>Pizza {index+1} de {order.pages.length}</strong>
+        <button disabled={index+1===order.pages.length} onClick={() => setIndex(index+1)}>Siguiente</button>
+      </div>
+      <img alt={`Pizza ${index+1} del pedido ${folio}`} src={"data:image/png;base64,"+order.pages[index]}/>
+    </section>}
+  </fieldset>;
 }

@@ -1,9 +1,13 @@
 import { createHash, timingSafeEqual } from "node:crypto";
+import type { PizzaLabel } from "../domain/label-jobs";
+import { marketplaceQr } from "../label-studio/order";
+import { orderPdf } from "../label-studio/pdf";
 import { z } from "zod";
 import { catalogPosEnabled } from "@/lib/mode";
 import { db } from "@/lib/db";
 import { api, HttpError, json, rawBody } from "@/lib/http";
 const request = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("health") }),
   z.object({ action: z.literal("claim"), labelStudio: z.literal(true).optional() }),
   z.object({ action: z.literal("status"), id: z.uuid() }),
   z.object({
@@ -40,15 +44,36 @@ export function printHandler(liveWeb: boolean, afterClaim?: () => void) {
     return (await db()).tx(async (d) => {
       if (liveWeb && catalogPosEnabled())
         await d.query("select set_config('pl.print_agent','production',true)");
+      if (input.action === "health") {
+        // Diagnóstico para el agente autenticado. No reclama ni renueva trabajos.
+        const [queue] = await d.query(
+          `select count(*) filter (where state='queued')::int queued,
+             count(*) filter (where state='leased')::int leased,
+             count(*) filter (where state='submitted')::int submitted,
+             count(*) filter (where state='attention')::int attention
+           from sandbox_label_jobs where payload->>'environment'=$1
+             and state in ('queued','leased','submitted','attention')`, [environment]);
+        return json({ environment, version: 2, queue,
+          marketplaceQr: { uber: marketplaceQr("UBER EATS"), rappi: marketplaceQr("RAPPI"), didi: marketplaceQr("DIDI FOOD") } });
+      }
       if (input.action === "claim") {
-        const [job] = await d.query<{ id: string; payload: { channel: string } }>(
+        const [job] = await d.query<{ id: string; payload: PizzaLabel | { channel: string; version?: never } }>(
           `update sandbox_label_jobs set state='leased',lease_until=now()+interval '2 minutes'
-          where id=(select id from sandbox_label_jobs where payload->>'environment'=$1 and ($2 or payload->>'channel' is distinct from 'LABEL STUDIO') and available_at<=now() and
+          where id=(select id from sandbox_label_jobs where payload->>'environment'=$1 and ($2 or (payload->>'channel' is distinct from 'LABEL STUDIO' and payload->>'version' is distinct from '2')) and available_at<=now() and
             (state='queued' or (state='leased' and lease_until<now())) order by created_at,box limit 1 for update skip locked)
           returning id,payload`,
           [environment, input.labelStudio === true],
         );
         if (job?.payload.channel !== "LABEL STUDIO") afterClaim?.();
+        if (job?.payload.version === 2) {
+          // Solo en el transporte: el agente existente acepta PDF mediante LABEL STUDIO.
+          // La cola conserva el canal, la orden y las claves de reimpresión originales.
+          const pdf = await orderPdf([job.payload]);
+          const { channel: source, box, boxes, external } = job.payload;
+          return json({ job: { id: job.id, payload: {
+            environment, channel: "LABEL STUDIO", source, box, boxes, external, pdf: pdf.toString("base64"),
+          } } });
+        }
         return json({ job: job ?? null });
       }
       if (input.action === "status") {

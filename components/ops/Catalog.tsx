@@ -513,8 +513,15 @@ export function StoreConfig({
                 defaultValue={s.homeDescription}
               />
             </Field>
-            <Field label="Banner de aviso">
-              <input name="banner" defaultValue={s.banner} />
+            <Field label="Franja debajo de la portada" wide>
+              <input
+                name="banner"
+                defaultValue={s.banner}
+                maxLength={500}
+                placeholder="HOY MARTES DE 3PM A 10PM"
+                aria-describedby="banner-help"
+              />
+              <small id="banner-help">Deja el campo vacío y guarda para ocultar la franja.</small>
             </Field>
             <Save />
             {saved === "home" && <small role="status">Portada guardada.</small>}
@@ -590,8 +597,6 @@ export function StoreConfig({
                     ovenMinutes: Number(f.get("ovenMinutes")),
                     ovenCapacity: Number(f.get("ovenCapacity")),
                     temperature: Number(f.get("temperature")),
-                    maxActiveUnits: Number(f.get("maxActiveUnits")),
-                    limitDough: f.has("limitDough"),
                   }),
                   "oven",
                 )
@@ -600,22 +605,35 @@ export function StoreConfig({
               {(
                 [
                   ["ovenMinutes", "Minutos de horneado"],
-                  ["ovenCapacity", "Espacios en el horno"],
+                  ["ovenCapacity", "Capacidad simultánea (vacío = sin límite)"],
                   ["temperature", "Temperatura de referencia (°C)"],
-                  ["maxActiveUnits", "Máximo de pizzas activas"],
                 ] as const
               ).map(([k, t]) => (
                 <Field key={k} label={t}>
                   <input
                     type="number"
-                    required
+                    required={k !== "ovenCapacity"}
                     name={k}
-                    min={1}
+                    min={k === "temperature" ? 30 : 1}
+                    max={{ ovenCapacity: 100, ovenMinutes: 120, temperature: 600 }[k]}
                     step={1}
-                    defaultValue={s[k]}
+                    placeholder={k === "ovenCapacity" ? "Sin límite" : undefined}
+                    defaultValue={k === "ovenCapacity" && !s[k] ? "" : s[k]}
                   />
                 </Field>
               ))}
+              <Save />
+              {saved === "oven" && <small role="status">Horno guardado.</small>}
+            </form>
+          </Panel>
+          <Panel title="Capacidad de venta">
+            <form className="op-form" onSubmit={(e) => void save(e, (f) => ({
+              maxActiveUnits: Number(f.get("maxActiveUnits")),
+              limitDough: f.has("limitDough"),
+            }), "salesCapacity")}>
+              <Field label="Máximo de pizzas activas">
+                <input type="number" required name="maxActiveUnits" min={1} max={1000} step={1} defaultValue={s.maxActiveUnits} />
+              </Field>
               <label className="op-check">
                 <input
                   type="checkbox"
@@ -625,7 +643,7 @@ export function StoreConfig({
                 Limitar ventas a las bolas de masa listas
               </label>
               <Save />
-              {saved === "oven" && <small role="status">Horno guardado.</small>}
+              {saved === "salesCapacity" && <small role="status">Capacidad guardada.</small>}
             </form>
           </Panel>
           <Panel title="Notificaciones">

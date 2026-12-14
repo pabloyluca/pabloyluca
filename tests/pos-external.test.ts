@@ -40,8 +40,8 @@ test("POS externo registra el folio una vez y mantiene la venta fuera de caja", 
   assert.equal(kitchen.units.length, 2);
   for (const unit of kitchen.units)
     assert.equal(Date.parse(unit.endsAt!) - Date.parse(unit.startedAt!), 540000);
-  assert.deepEqual(await d.query("select payload->>'channel' as channel,payload->>'external' as folio from sandbox_label_jobs where order_id=$1 and original", [id]),
-    [{channel: "RAPPI", folio: "PEDIDO-51"}]);
+  assert.deepEqual(await d.query("select box,payload->>'channel' as channel,payload->>'external' as folio from sandbox_label_jobs where order_id=$1 and original order by box", [id]),
+    [1,2].map(box => ({box, channel: "RAPPI", folio: "PEDIDO-51"})));
   assert.equal((await adminData()).dough[0].remaining, before.dough[0].remaining - 4);
 
   const copy = { id, requestId: randomUUID() };
@@ -50,8 +50,8 @@ test("POS externo registra el folio una vez y mantiene la venta fuera de caja", 
   await mutate("order.reprint", copy, "OWNER", actor);
   assert.deepEqual(await d.query(
     `select j.payload = original.payload as identical from sandbox_label_jobs j
-      join sandbox_label_jobs original on original.order_id=j.order_id and original.original
-      where j.order_id=$1 and not j.original`, [id]), [{identical:true}]);
+      join sandbox_label_jobs original on original.order_id=j.order_id and original.box=j.box and original.original
+      where j.order_id=$1 and not j.original`, [id]), [{identical:true},{identical:true}]);
   assert.equal((await adminData()).dough[0].remaining, before.dough[0].remaining - 4);
 
   const edit = {id, previous: 4500, commission: 4000};

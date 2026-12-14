@@ -200,7 +200,7 @@ export function Kitchen({
         <div className="kds-oven">
           <Flame />
           <span>
-            Horno 1<strong>{data?.settings.temperature ?? "—"} °C</strong>
+            En horno · {data ? baking : "—"} {baking === 1 ? "pizza" : "pizzas"}<strong>{data?.settings.temperature ?? "—"} °C</strong>
           </span>
         </div>
         <div className="kds-oven">
@@ -262,7 +262,7 @@ export function Kitchen({
                       now={now}
                       mutate={mutate}
                       disabled={busy || !online || !!issue}
-                      capacityFree={baking < data.settings.ovenCapacity}
+                      capacityFree={!data.settings.ovenCapacity || baking - expired < data.settings.ovenCapacity}
                     />
                   ))
                 ) : (
@@ -309,7 +309,7 @@ export function Kitchen({
           <span>
             Espacios ocupados{" "}
             <b>
-              {baking} / {data?.settings.ovenCapacity ?? "—"}
+              {baking - expired} / {data ? data.settings.ovenCapacity === Number.MAX_SAFE_INTEGER ? "∞" : data.settings.ovenCapacity : "—"}
             </b>
           </span>
         </div>
@@ -517,7 +517,7 @@ function UnitCard({
           {u.removed.length > 0 && <small>Sin {u.removed.join(", ")}</small>}
           {u.note && <small className="kds-note">{u.note}</small>}
         </div>
-        {u.status === "ready" && <Check className="kds-ready" />}
+        {u.status === "ready" && <Check aria-label="Lista" className="kds-ready" />}
       </div>
       {u.status === "queued" && u.endsAt && (
         <strong role="timer" aria-label={"Preparación de " + u.name + " " + (index + 1)}>
@@ -542,7 +542,7 @@ function UnitCard({
             role="timer"
             aria-label={"Tiempo de " + u.name + " " + (index + 1)}
           >
-            {clock(rest)}
+            {clock(Math.min(rest, Math.ceil(duration)))}
           </strong>
           <progress
             max={100}

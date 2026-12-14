@@ -46,13 +46,13 @@ test("POS liquida la cuenta una vez, conserva las recetas y separa los cuatro me
       if (swap) { assert.equal(u.cheese,"swap"); assert.deepEqual(u.removed,["Pepperoni"]); assert.equal(u.note,"Bien cortada"); }
     }
     const labels = await d.query("select box,payload->>'channel' as channel,payload->>'environment' as env from sandbox_label_jobs where original and order_id=$1 order by box",[orderId]);
-    assert.deepEqual(labels,[{box:1, channel:"VENTA DIRECTA", env:"SANDBOX"}]);
+    assert.deepEqual(labels,[1,2].map(box => ({box, channel:"VENTA DIRECTA", env:"SANDBOX"})));
     await assert.rejects(mutate("order.reprint", {id:orderId,requestId:randomUUID()}, "KITCHEN", actor), /reimpresión/);
     const reprintKey = randomUUID();
     const reprint = () => mutate("order.reprint", {id:orderId,requestId:reprintKey}, "ADMIN", actor);
     await Promise.all([reprint(),reprint()]);
-    const copies = await d.query("select payload->>'product' as product, payload->'items' as items from sandbox_label_jobs where order_id=$1 and not original",[orderId]);
-    assert.deepEqual(copies,[{product:"2 pizzas",items:[{quantity:2,name:pizza.name,cheese:swap?"swap":null,removed:swap?["Pepperoni"]:[],note:swap?"Bien cortada":""}]}]);
+    const copies = await d.query("select box,payload->>'name' as product,payload->'removed' as removed,payload->>'note' as note,payload->>'cheese' as cheese from sandbox_label_jobs where order_id=$1 and not original order by box",[orderId]);
+    assert.deepEqual(copies,[1,2].map(box => ({box,product:pizza.name,cheese:swap?"swap":null,removed:swap?["Pepperoni"]:[],note:swap?"Bien cortada":""})));
     assert.equal((await d.query("select id from audit_logs where action='order.reprint' and entity=$1",[orderId])).length,1);
     const sales = await d.query<{gross:number; discount:number; units:number; cost:number}>("select gross,discount,units,cost from finance_sales where order_id=$1 and channel='pos'",[orderId]);
     assert.equal(sales.length,1);

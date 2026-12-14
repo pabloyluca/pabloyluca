@@ -57,6 +57,7 @@ export interface Settings {
   delivery: boolean;
   ovenMinutes: number;
   ovenCapacity: number;
+  ovenCapacityConfigured?: boolean;
   temperature: number;
   maxActiveUnits: number;
   limitDough: boolean;
