@@ -31,8 +31,7 @@ begin
     category='Pizzas especiales / Premium',price=26900,image='/media/catalogo-v21/mare-e-monte.webp',
     ingredients=labels,removable=array['Salsa de tomate','Mozzarella base','Mozzarella fresca','Jamón serrano','Salmón ahumado','Arúgula','Aceite de oliva al ajo'],
     diet_class='plant',diet_verified=false where id=product_key;
-  step := 'omisiones anteriores';
-  delete from product_ingredient_labels where product_id=product_key;
+  -- El CMS conserva los enlaces históricos. Solo los nombres de removable se aceptan en pedidos nuevos.
   step := 'receta anterior';
   delete from recipe_items where product_id=product_key;
 
@@ -55,7 +54,8 @@ begin
   step := 'omisiones';
   insert into product_ingredient_labels(product_id,ingredient_id,label)
     select product_key,x.ingredient_id,v.label from (values (12,labels[2]),(2,labels[4]),(20,labels[5]),(19,labels[6]),(6,labels[7]),(15,labels[8]),(5,labels[9])) v(n,label)
-    join recipe_items x on x.product_id=product_key and x.ingredient_id=('00000000-0000-4000-8002-'||lpad(v.n::text,12,'0'))::uuid;
+    join recipe_items x on x.product_id=product_key and x.ingredient_id=('00000000-0000-4000-8002-'||lpad(v.n::text,12,'0'))::uuid
+    on conflict(product_id,ingredient_id,label) do nothing;
   step := 'costeo';
   insert into recipes(product_id,complete,cost_pending,cost_updated_at)
     values(product_key,true,false,now()) on conflict(product_id) do update set complete=true,cost_pending=false,cost_updated_at=now();

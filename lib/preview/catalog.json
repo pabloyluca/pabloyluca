@@ -157,6 +157,7 @@
         "dietVerified": false,
         "canSwap": true,
         "cheeseLabels": [
+          "Mozzarella",
           "Mozzarella base"
         ],
         "standardAvailable": true,
@@ -974,7 +975,7 @@
             "ingredientId": "00000000-0000-4000-8002-000000000012"
           }
         ],
-        "costUpdatedAt": "2026-12-14T16:13:04.976Z",
+        "costUpdatedAt": "2026-12-14T16:23:37.027Z",
         "motherCost": 829.115,
         "packagingCost": 1200,
         "toppingCost": 11318.379909951871,
