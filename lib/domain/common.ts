@@ -86,6 +86,7 @@ export const publicSettings = (s: Settings) => ({
   pickup: s.pickup,
   delivery: s.delivery,
   veganSurcharge: s.veganSurcharge,
+  hero: s.heroVersions?.published,
   homeTitle: s.homeTitle,
   homeDescription: s.homeDescription,
   banner: s.banner,

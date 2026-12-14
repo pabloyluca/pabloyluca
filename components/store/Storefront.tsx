@@ -1,8 +1,8 @@
 "use client";
+import { CampaignHero } from "@/components/hero/CampaignHero";
 import { SalesChannels } from "./SalesChannels";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  ArrowDown,
   ArrowRight,
   Bike,
   Check,
@@ -253,37 +253,7 @@ export function Storefront({
           {online && <button onClick={refresh}>Reintentar</button>}
         </div>
       ) : null}
-      <section className="pl-hero">
-        <div className="pl-wrap pl-hero-inner">
-          <div className="pl-hero-copy">
-            <KitchenBadge open={menu.settings.open} />
-            <h1>
-              {menu.settings.homeTitle || "Pizza artesanal como en Italia"}
-            </h1>
-            <span className="pl-brush" aria-hidden="true" />
-            <p>
-              {menu.settings.homeDescription ||
-                "Masa de fermentación lenta, ingredientes reales y el sabor que se comparte."}
-            </p>
-            <a className="pl-hero-link" href="#menu">
-              Ver el menú <ArrowDown size={15} />
-            </a>
-          </div>
-          <picture className="pl-hero-art" aria-hidden="true">
-            {products[0]?.image && (
-              <source media="(max-width: 680px)" srcSet={products[0].image} />
-            )}
-            <img
-              className="pl-town"
-              src="/media/vespa-toscana.webp"
-              width="364"
-              height="302"
-              alt=""
-              fetchPriority="high"
-            />
-          </picture>
-        </div>
-      </section>
+      <CampaignHero content={menu.settings.hero} />
       {menu.settings.banner?.trim() && (
         <div className="pl-banner">{menu.settings.banner}</div>
       )}
@@ -294,6 +264,7 @@ export function Storefront({
         aria-labelledby="pl-menu-title"
       >
         <div className="pl-menu-head">
+          <KitchenBadge open={menu.settings.open} />
           <div className="pl-title-ornament">
             <i />
             <h2 id="pl-menu-title" tabIndex={-1}>

@@ -32,7 +32,7 @@ test("el CMS publica y oculta la franja debajo de la portada", async ({
       await page.goto("/");
     };
     await save(message);
-    const banner = page.locator(".pl-hero + .pl-banner");
+    const banner = page.locator(".campaign-hero + .pl-banner");
     await expect(banner).toHaveText(message);
     await page.setViewportSize({ width: 375, height: 812 });
     await expect(banner).toBeInViewport();

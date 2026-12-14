@@ -27,6 +27,7 @@ import {
   type Mutate,
 } from "./shared";
 
+import { HeroEditor } from "./HeroEditor";
 import { SalesChannelEditor } from "./SalesChannelEditor";
 
 type Props = { data: AdminData; mutate: Mutate };
@@ -480,8 +481,9 @@ export function StoreConfig({
   }
   return (
     <div className="op-config">
+      {section === "Banners / Home" && <HeroEditor versions={s.heroVersions} mutate={mutate} />}
       {(section === "all" || section === "Banners / Home") && (
-        <Panel title="Portada de la tienda">
+        <Panel title="Identidad y aviso de la tienda">
           <form
             className="op-form"
             onSubmit={(e) =>
@@ -489,8 +491,6 @@ export function StoreConfig({
                 e,
                 (f) => ({
                   businessName: String(f.get("businessName")),
-                  homeTitle: String(f.get("homeTitle")),
-                  homeDescription: String(f.get("homeDescription")),
                   banner: String(f.get("banner")),
                 }),
                 "home",
@@ -502,15 +502,6 @@ export function StoreConfig({
                 name="businessName"
                 required
                 defaultValue={s.businessName}
-              />
-            </Field>
-            <Field label="Título principal">
-              <input name="homeTitle" required defaultValue={s.homeTitle} />
-            </Field>
-            <Field label="Descripción de portada">
-              <textarea
-                name="homeDescription"
-                defaultValue={s.homeDescription}
               />
             </Field>
             <Field label="Franja debajo de la portada" wide>

@@ -46,6 +46,7 @@ export interface Product {
   position: number;
 }
 export interface Settings {
+  heroVersions?: import("./hero").HeroVersions;
   directEnabled?: boolean;
   minimumWeb?: number;
   pickupMinutes?: number;
@@ -100,7 +101,7 @@ export interface Menu {
     | "banner"
     | "hours"
     | "businessName"
-  >;
+  > & { hero?: import("./hero").HeroContent };
   zones: Zone[];
   promotions: Promotion[];
 }

@@ -20,7 +20,10 @@ export const POST = api(async (req) => {
   }
   const data = await mutate(action, payload, user.role, user.id);
   if (!isCatalogCMS() && action === "order.ready") after(syncUberReady);
-  if (action === "pos.income" || action === "pos.externalCommission") signal("staff");
+  if (action.startsWith("hero.")) {
+    if (action === "hero.draft") signal("staff");
+    else signal("staff", "public");
+  } else if (action === "pos.income" || action === "pos.externalCommission") signal("staff");
   else afterWrite(!isCatalogCMS());
   return json(data ?? { ok: true });
 });
