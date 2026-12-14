@@ -1033,6 +1033,12 @@ export async function mutate(
     );
     return { ok: true, ...result };
   }).catch((error: unknown) => {
+    if (action === "product.publishMareEMonte" && error instanceof Error && "code" in error) {
+      const code = String(error.code);
+      if (code === "P0001") throw new DomainError(error.message, 409);
+      if (/^[A-Z0-9]{5}$/.test(code))
+        throw new DomainError(`No se pudo publicar Mare e Monte (PostgreSQL ${code}).`, 409);
+    }
     if (inventoryActions.has(action)) {
       if (error instanceof z.ZodError) {
         const issue = error.issues[0];
