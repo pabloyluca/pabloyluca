@@ -83,6 +83,11 @@ export function Catalog({ data, mutate, busy, isAdmin }: Props & { busy: boolean
       </div>
       {tab === "Pizzas" ? (
         <>
+          {data.products.some(p => p.id === "00000000-0000-4000-8001-000000000004" && p.name === "Mediterránea") && (
+            <button disabled={busy} onClick={() => void mutate("product.publishMareEMonte", { confirm: "Mare e Monte" })}>
+              Sustituir Mediterránea por Mare e Monte · $269
+            </button>
+          )}
           {!data.products.some(p => p.name.toUpperCase() === "SERRANO" || p.slug === "serrano") && (
             <div className="op-panel">
               <p>SERRANO · $249 directo y $289 en plataformas. Se registrarán 300 g de jamón serrano y 456 g de mozzarella fresca como existencias iniciales, sin egresos.</p>

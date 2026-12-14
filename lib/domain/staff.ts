@@ -1,5 +1,7 @@
 import { editHero, heroActions } from "./hero-editor";
 import { installSerrano, serranoId } from "../db/serrano";
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import { reprintOrder } from "./label-jobs";
 import { saveChannelPresentation } from "./channel-editor";
@@ -912,6 +914,11 @@ export async function mutate(
     }
     await lock(d);
     if (heroActions.includes(action)) return editHero(d, action, payload, actor);
+    if (action === "product.publishMareEMonte") {
+      z.object({ confirm: z.literal("Mare e Monte") }).strict().parse(payload);
+      await d.query(await readFile(resolve("supabase/catalog/mare-e-monte.sql"), "utf8"));
+      return { ok: true };
+    }
     if (action === "product.installSerrano") {
       z.object({ confirm: z.literal("SERRANO") }).strict().parse(payload);
       await installSerrano(d, actor);

@@ -136,6 +136,12 @@ async function open(): Promise<Store> {
       await t.exec("insert into local_migrations values('sandbox-serrano-v1')");
     });
   }
+  if (!(await pg.query("select 1 from local_migrations where name='mare-e-monte-v1'")).rows.length) {
+    await pg.transaction(async t => {
+      await t.exec(await readFile(resolve("supabase/catalog/mare-e-monte.sql"), "utf8"));
+      await t.exec("insert into local_migrations values('mare-e-monte-v1')");
+    });
+  }
   return {
     ...local(pg),
     close: () => pg.close(),

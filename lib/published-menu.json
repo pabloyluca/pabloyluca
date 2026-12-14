@@ -161,36 +161,42 @@
     },
     {
       "id": "00000000-0000-4000-8001-000000000004",
-      "name": "Mediterránea",
-      "description": "Mozzarella, aceitunas negras, alcachofa, tomate cherry y orégano.",
-      "price": 20900,
-      "image": "/media/catalogo-v2/mediterranea.webp",
+      "name": "Mare e Monte",
+      "description": "Lo mejor del mar y la montaña. Mitad jamón serrano, mitad salmón ahumado, acompañados de mozzarella fresca, arúgula y un toque de aceite de oliva al ajo, sobre nuestra base artesanal de tomate, albahaca y mozzarella.",
+      "price": 26900,
+      "image": "/media/catalogo-v21/mare-e-monte.webp",
       "ingredients": [
-        "Mozzarella",
-        "Aceitunas negras",
-        "Alcachofa",
-        "Tomate cherry",
-        "Orégano"
+        "Masa artesanal",
+        "Salsa de tomate",
+        "Albahaca",
+        "Mozzarella base",
+        "Mozzarella fresca",
+        "Jamón serrano",
+        "Salmón ahumado",
+        "Arúgula",
+        "Aceite de oliva al ajo"
       ],
       "removable": [
-        "Mozzarella",
-        "Aceitunas negras",
-        "Alcachofa",
-        "Tomate cherry",
-        "Orégano"
+        "Salsa de tomate",
+        "Mozzarella base",
+        "Mozzarella fresca",
+        "Jamón serrano",
+        "Salmón ahumado",
+        "Arúgula",
+        "Aceite de oliva al ajo"
       ],
       "archived": false,
       "position": 4,
       "available": true,
       "slug": null,
-      "category": "Pizzas artesanales",
+      "category": "Pizzas especiales / Premium",
       "sizeCm": 30,
       "cheeseMode": "swap",
-      "dietClass": "option",
+      "dietClass": "plant",
       "dietVerified": false,
       "canSwap": true,
       "cheeseLabels": [
-        "Mozzarella"
+        "Mozzarella base"
       ],
       "standardAvailable": true,
       "veganAvailable": true

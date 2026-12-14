@@ -5,6 +5,7 @@ const config: NextConfig = {
   poweredByHeader: false,
   serverExternalPackages: ["@electric-sql/pglite", "postgres"],
   outputFileTracingIncludes: {
+    "/api/ops": ["./supabase/catalog/mare-e-monte.sql"],
     "/*": ["./supabase/migrations/**/*", "./supabase/seed.sql"],
   },
   async headers() {

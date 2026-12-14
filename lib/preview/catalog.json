@@ -122,36 +122,42 @@
       },
       {
         "id": "00000000-0000-4000-8001-000000000004",
-        "name": "Mediterránea",
-        "description": "Mozzarella, aceitunas negras, alcachofa, tomate cherry y orégano.",
-        "price": 20900,
-        "image": "/media/catalogo-v2/mediterranea.webp",
+        "name": "Mare e Monte",
+        "description": "Lo mejor del mar y la montaña. Mitad jamón serrano, mitad salmón ahumado, acompañados de mozzarella fresca, arúgula y un toque de aceite de oliva al ajo, sobre nuestra base artesanal de tomate, albahaca y mozzarella.",
+        "price": 26900,
+        "image": "/media/catalogo-v21/mare-e-monte.webp",
         "ingredients": [
-          "Mozzarella",
-          "Aceitunas negras",
-          "Alcachofa",
-          "Tomate cherry",
-          "Orégano"
+          "Masa artesanal",
+          "Salsa de tomate",
+          "Albahaca",
+          "Mozzarella base",
+          "Mozzarella fresca",
+          "Jamón serrano",
+          "Salmón ahumado",
+          "Arúgula",
+          "Aceite de oliva al ajo"
         ],
         "removable": [
-          "Mozzarella",
-          "Aceitunas negras",
-          "Alcachofa",
-          "Tomate cherry",
-          "Orégano"
+          "Salsa de tomate",
+          "Mozzarella base",
+          "Mozzarella fresca",
+          "Jamón serrano",
+          "Salmón ahumado",
+          "Arúgula",
+          "Aceite de oliva al ajo"
         ],
         "archived": false,
         "position": 4,
         "available": true,
         "slug": null,
-        "category": "Pizzas artesanales",
+        "category": "Pizzas especiales / Premium",
         "sizeCm": 30,
         "cheeseMode": "swap",
-        "dietClass": "option",
+        "dietClass": "plant",
         "dietVerified": false,
         "canSwap": true,
         "cheeseLabels": [
-          "Mozzarella"
+          "Mozzarella base"
         ],
         "standardAvailable": true,
         "veganAvailable": true
@@ -910,22 +916,70 @@
       },
       {
         "productId": "00000000-0000-4000-8001-000000000004",
-        "complete": false,
-        "costPending": false,
+        "complete": true,
+        "costPending": true,
         "items": [
+          {
+            "unit": "ml",
+            "category": "toppings",
+            "quantity": 15,
+            "ingredientId": "00000000-0000-4000-8002-000000000005"
+          },
           {
             "unit": "g",
             "category": "toppings",
-            "quantity": 130,
+            "quantity": 15,
+            "ingredientId": "00000000-0000-4000-8002-000000000015"
+          },
+          {
+            "unit": "pz",
+            "category": "empaque",
+            "quantity": 1,
+            "ingredientId": "00000000-0000-4000-8002-000000000009"
+          },
+          {
+            "unit": "g",
+            "category": "toppings",
+            "quantity": 25,
+            "ingredientId": "00000000-0000-4000-8002-000000000019"
+          },
+          {
+            "unit": "g",
+            "category": "masa",
+            "quantity": 273,
+            "ingredientId": "00000000-0000-4000-8002-000000000011"
+          },
+          {
+            "unit": "g",
+            "category": "toppings",
+            "quantity": 113.4,
             "ingredientId": "00000000-0000-4000-8002-000000000002"
+          },
+          {
+            "unit": "g",
+            "category": "toppings",
+            "quantity": 42.5,
+            "ingredientId": "00000000-0000-4000-8002-000000000020"
+          },
+          {
+            "unit": "g",
+            "category": "toppings",
+            "quantity": 25,
+            "ingredientId": "00000000-0000-4000-8002-000000000006"
+          },
+          {
+            "unit": "g",
+            "category": "salsa",
+            "quantity": 73.71,
+            "ingredientId": "00000000-0000-4000-8002-000000000012"
           }
         ],
-        "costUpdatedAt": "2026-11-30T02:11:24.274Z",
-        "motherCost": 0,
-        "packagingCost": 0,
-        "toppingCost": 1725.6637168141592,
-        "cost": null,
-        "partialCost": 1726
+        "costUpdatedAt": "2026-12-14T16:13:04.976Z",
+        "motherCost": 829.115,
+        "packagingCost": 1200,
+        "toppingCost": 11318.379909951871,
+        "cost": 13347,
+        "partialCost": 13347
       },
       {
         "productId": "00000000-0000-4000-8001-000000000005",
