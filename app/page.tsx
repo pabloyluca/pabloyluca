@@ -34,7 +34,7 @@ export default async function Home() {
               <img src="/media/mia/hermanos.webp" width="120" height="146" alt="" />
             </span>
             <span className="order-copy">
-              <strong>Orden directo</strong>
+              <strong>Ordena directo</strong>
               <span>Envío solo a Aqua, Huayacán.</span>
               {status && <small>{status}</small>}
             </span>
