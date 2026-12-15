@@ -118,7 +118,7 @@ test(`un pago sandbox con ${pizza} crea tres unidades y conserva sus cronómetro
     await page
       .getByRole("button", { name: "Continuar al pago de prueba" })
       .click();
-    await expect(page).toHaveURL(/\/sandbox\/pago\//);
+    await expect(page).toHaveURL(/\/pago\/[\w-]{43}$/);
     const token = new URL(page.url()).pathname.split("/").at(-1)!;
     const pending = await (await request.get("/api/track/" + token)).json();
     expect(pending.status).toBe("pending");
@@ -139,13 +139,17 @@ test(`un pago sandbox con ${pizza} crea tres unidades y conserva sus cronómetro
         ),
       )
       .toBeGreaterThan(tonesBefore);
+    const queued = order.getByRole("timer").filter({ hasText: /^En preparación/ });
+    const baking = order.getByRole("timer", { name: /^Tiempo de / });
+    await expect(queued).toHaveCount(3);
     await order.getByRole("button", { name: "Aceptar y preparar" }).click();
     for (let i = 1; i <= 3; i++) {
       await order
         .getByRole("button", { name: /Iniciar horneado de/ })
         .first()
         .click();
-      await expect(order.getByRole("timer")).toHaveCount(i);
+      await expect(baking).toHaveCount(i);
+      await expect(queued).toHaveCount(3 - i);
     }
     const readUnits = async () => {
       const data = (await (
@@ -157,7 +161,7 @@ test(`un pago sandbox con ${pizza} crea tres unidades y conserva sus cronómetro
     expect(new Set(before.map((u) => u.id)).size).toBe(3);
     expect(new Set(before.map((u) => u.startedAt)).size).toBe(3);
     await chef.reload();
-    await expect(order.getByRole("timer")).toHaveCount(3);
+    await expect(baking).toHaveCount(3);
     expect((await readUnits()).map((u) => u.endsAt)).toEqual(
       before.map((u) => u.endsAt),
     );
@@ -190,7 +194,7 @@ test(`un pago sandbox con ${pizza} crea tres unidades y conserva sus cronómetro
     await kitchen.setOffline(false);
     for (let i = 2; i >= 0; i--) {
       await order.getByRole("button", { name: "Marcar lista" }).first().click();
-      await expect(order.getByRole("timer")).toHaveCount(i);
+      await expect(baking).toHaveCount(i);
     }
     await order
       .getByRole("button", { name: "Pedido listo", exact: true })
@@ -222,75 +226,88 @@ test(`un pago sandbox con ${pizza} crea tres unidades y conserva sus cronómetro
 test("móvil conserva la personalización, permite editar y muestra la cobertura configurada", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 320, height: 740 });
-  await page.goto("/");
-  await expect(
-    page.getByRole("heading", { name: "Nuestro Menú" }),
-  ).toBeVisible();
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= window.innerWidth,
-    ),
-  ).toBe(true);
-  await page.evaluate(async () => {
-    await Promise.all(
-      [...document.images]
-        .filter(
-          (img) =>
-            img.loading !== "lazy" ||
-            img.getBoundingClientRect().top < innerHeight,
-        )
-        .map((img) => img.decode()),
-    );
+  const manager = page.request;
+  const login = await manager.post("/api/auth/login", {
+    form: { email: process.env.SANDBOX_OWNER_EMAIL!, password: process.env.SANDBOX_OWNER_PASSWORD! },
+    maxRedirects: 0,
   });
-  const transfer = await page.evaluate(() => {
-    const entries = [
-      ...performance.getEntriesByType("navigation"),
-      ...performance.getEntriesByType("resource"),
-    ] as PerformanceResourceTiming[];
-    const bytes = entries.reduce((sum, r) => sum + r.transferSize, 0);
-    return {
-      width: innerWidth,
-      requests: entries.length,
-      transferBytes: bytes,
-      imageBytes: entries
-        .filter((r) => r.initiatorType === "img")
-        .reduce((sum, r) => sum + r.transferSize, 0),
-    };
-  });
-  const file = test.info().outputPath("mobile-first-load.json");
-  await writeFile(file, JSON.stringify(transfer, null, 2));
-  await test.info().attach("mobile-first-load.json", {
-    path: file,
-    contentType: "application/json",
-  });
-  console.log("Carga de tienda móvil compilada", JSON.stringify(transfer));
-  await page.getByRole("button", { name: "Abrir navegación" }).click();
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Zona de entrega" })
-    .click();
-  await expect(
-    page.getByRole("dialog").getByRole("heading", { name: "Zona de entrega" }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Cerrar", exact: true }).click();
-  await page
-    .getByRole("button", { name: "Personalizar Margherita", exact: true })
-    .click();
-  await page.getByLabel("Tomate", { exact: true }).check();
-  await page.getByRole("button", { name: /Agregar al carrito/ }).click();
-  await page.locator(".pl-float-cart").click();
-  await page.getByRole("button", { name: "Editar Margherita" }).click();
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Añadir una Margherita" })
-    .click();
-  await page.getByRole("button", { name: /Guardar cambios/ }).click();
-  await expect(page.getByText("2 × Margherita")).toBeVisible();
-  await page.getByRole("button", { name: "Eliminar Margherita" }).click();
-  await expect(
-    page.getByRole("heading", { name: "Tu carrito está vacío" }),
-  ).toBeVisible();
+  expect(login.headers().location).toBe("/admin");
+  const wasOpen = (await (await manager.get("/api/admin")).json()).settings.open;
+  const setOpen = (open: boolean) => manager.post("/api/ops", { data: { action: "settings.save", payload: { open } } });
+  try {
+    expect((await setOpen(true)).ok()).toBe(true);
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.goto("/");
+    await expect(
+      page.getByRole("heading", { name: "Nuestro Menú" }),
+    ).toBeVisible();
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    ).toBe(true);
+    await page.evaluate(async () => {
+      await Promise.all(
+        [...document.images]
+          .filter(
+            (img) =>
+              img.loading !== "lazy" ||
+              img.getBoundingClientRect().top < innerHeight,
+          )
+          .map((img) => img.decode()),
+      );
+    });
+    const transfer = await page.evaluate(() => {
+      const entries = [
+        ...performance.getEntriesByType("navigation"),
+        ...performance.getEntriesByType("resource"),
+      ] as PerformanceResourceTiming[];
+      const bytes = entries.reduce((sum, r) => sum + r.transferSize, 0);
+      return {
+        width: innerWidth,
+        requests: entries.length,
+        transferBytes: bytes,
+        imageBytes: entries
+          .filter((r) => r.initiatorType === "img")
+          .reduce((sum, r) => sum + r.transferSize, 0),
+      };
+    });
+    const file = test.info().outputPath("mobile-first-load.json");
+    await writeFile(file, JSON.stringify(transfer, null, 2));
+    await test.info().attach("mobile-first-load.json", {
+      path: file,
+      contentType: "application/json",
+    });
+    console.log("Carga de tienda móvil compilada", JSON.stringify(transfer));
+    await page.getByRole("button", { name: "Abrir navegación" }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Zona de entrega" })
+      .click();
+    await expect(
+      page.getByRole("dialog").getByRole("heading", { name: "Zona de entrega" }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Cerrar", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Personalizar Margherita", exact: true })
+      .click();
+    await page.getByLabel("Tomate", { exact: true }).check();
+    await page.getByRole("button", { name: /Agregar al carrito/ }).click();
+    await page.locator(".pl-float-cart").click();
+    await page.getByRole("button", { name: "Editar Margherita" }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Añadir una Margherita" })
+      .click();
+    await page.getByRole("button", { name: /Guardar cambios/ }).click();
+    await expect(page.getByText("2 × Margherita")).toBeVisible();
+    await page.getByRole("button", { name: "Eliminar Margherita" }).click();
+    await expect(
+      page.getByRole("heading", { name: "Tu carrito está vacío" }),
+    ).toBeVisible();
+  } finally {
+    expect((await setOpen(wasOpen)).ok()).toBe(true);
+  }
 });
 
 test("un pago rechazado conserva la selección y libera el intento para repetirlo", async ({

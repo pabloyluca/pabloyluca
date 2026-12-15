@@ -100,7 +100,9 @@ export async function tracking(token: string) {
       (select jsonb_agg(jsonb_build_object('name',name,'quantity',quantity,'cheese',cheese,'note',note) order by id) from order_items where order_id=o.id) products,
       (select payment_id from mp_attempts where order_id=o.id) as "paymentId",
       (select challenge from mp_attempts where order_id=o.id and o.payment_status in ('pending','processing')) challenge,
-      exists(select 1 from mp_attempts where order_id=o.id) attempt,
+      exists(select from stripe_attempts where order_id=o.id and status<>'cancelled') as "stripeAttempt",
+      (exists(select from mp_attempts where order_id=o.id) or
+       exists(select from stripe_attempts where order_id=o.id and status<>'cancelled')) attempt,
       (select max(u.ends_at) from order_item_units u join order_items i on i.id=u.item_id where i.order_id=o.id having bool_and(u.status in ('baking','ready')) and bool_or(u.status='baking')) eta
       from orders o where token=$1`,
       [token],
@@ -458,6 +460,8 @@ export async function orderNotify(
   });
 }
 const eventSchema = z.object({
+  provider: z.enum(["stripe", "mercadopago"]).optional(),
+  attemptId: id.optional(),
   eventId: clean(200),
   paymentId: clean(200),
   orderId: id,
@@ -516,6 +520,24 @@ async function recordOrderSale(d: DB, orderId: string, refunded: number, fee: nu
   );
 }
 
+// Reevaluar las reservas congeladas, sin volver a cotizar una venta cobrada.
+// Si algo impide cocinar, emitir la incidencia dentro de la misma transacción.
+async function validReservation(d: DB, orderId: string, limitDough: boolean) {
+  const [r] = await d.query<{ valid: boolean }>(
+    `select count(*)>0
+       and exists(select from orders where id=$1 and expires_at>clock_timestamp())
+       and bool_and(r.status='held' and case when r.batch_id is null then i.stock>=r.quantity
+         else b.expires_at>clock_timestamp() and b.status='ready' and b.remaining>=r.quantity end)
+       and (not $2::boolean or coalesce(sum(r.quantity) filter(where r.batch_id is not null),0)=
+         (select sum(quantity) from order_items where order_id=$1)) as valid
+     from inventory_reservations r
+     left join dough_batches b on b.id=r.batch_id
+     left join ingredients i on i.id=r.ingredient_id
+     where r.order_id=$1`, [orderId, limitDough],
+  );
+  return r.valid;
+}
+
 export async function applyPayment(raw: PaymentUpdate) {
   const v = eventSchema.parse(raw);
   requireState((v.refunded ?? 0) <= v.amount, "Reembolso inválido.", 422);
@@ -539,7 +561,9 @@ export async function applyPayment(raw: PaymentUpdate) {
     );
     requireState(o, "Pedido desconocido.", 404);
     requireState(o.payment_gateway !== "manual", "El cobro de mostrador se registró manualmente.", 422);
-    if (v.environment && o.payment_gateway !== "legacy") {
+    const stripe = v.provider === "stripe";
+    const localStripe = stripe && o.payment_gateway === "simulator" && simulator() && v.environment === "test";
+    if (v.environment && o.payment_gateway !== "legacy" && !localStripe) {
       requireState(
         o.payment_gateway === v.environment,
         "El entorno del pedido no coincide.",
@@ -549,7 +573,20 @@ export async function applyPayment(raw: PaymentUpdate) {
     const hosted = !!v.environment && o.checkout_flow === "pro";
     let differentAttempt = false;
     let previousAttemptStatus: string | null = null;
-    if (v.environment && o.payment_gateway !== "legacy") {
+    if (stripe) {
+      requireState(v.environment && v.attemptId && /^pi_[A-Za-z0-9_]{1,96}$/.test(v.paymentId),
+        "Falta el intento verificado de Stripe.", 422);
+      const [attempt] = await d.query<{ payment_id: string | null; status: string; method: string }>(
+        `select payment_id,status,method from stripe_attempts
+         where id=$1 and order_id=$2 and environment=$3 for update`,
+        [v.attemptId, o.id, v.environment],
+      );
+      requireState(attempt && (!attempt.payment_id || attempt.payment_id === v.paymentId),
+        "El intento de Stripe no coincide con el pago.", 422);
+      requireState(!v.method || v.method === attempt.method, "El método de Stripe no coincide.", 422);
+      v.method = attempt.method;
+      previousAttemptStatus = attempt.status;
+    } else if (v.environment && o.payment_gateway !== "legacy") {
       const [attempt] = await d.query<{ payment_id: string | null; status: string | null }>(
         "select a.payment_id,(select p.status from payments p where p.id=a.payment_id) status from mp_attempts a where a.order_id=$1 for update",
         [o.id],
@@ -558,6 +595,13 @@ export async function applyPayment(raw: PaymentUpdate) {
       previousAttemptStatus = attempt.status;
       differentAttempt =
         attempt.payment_id !== null && attempt.payment_id !== v.paymentId;
+    } else if (!v.environment) {
+      requireState(["legacy", "simulator"].includes(o.payment_gateway) && simulator(),
+        "Este pedido requiere confirmación del proveedor.", 422);
+      const [active] = await d.query(
+        "select 1 from stripe_attempts where order_id=$1 and status<>'cancelled'", [o.id],
+      );
+      requireState(!active, "Este pedido ya tiene un pago express en curso.");
     }
     const seen = await d.query(
       "insert into payment_events(id,payment_id,order_id,status) values($1,$2,$3,$4) on conflict do nothing returning id",
@@ -565,20 +609,31 @@ export async function applyPayment(raw: PaymentUpdate) {
     );
     if (!seen.length) return { status: o.status, duplicate: true };
     const s = await settings(d);
+    if (stripe && previousAttemptStatus === "cancelled") {
+      // La cancelación de un Intent es irreversible. Un evento tardío jamás
+      // modifica al siguiente intento ni vuelve a abrir el carrito.
+      if (v.status === "approved") {
+        await orderNotify(d, s, o.id, "intervention", "Aprobación de un intento cancelado", true, v.paymentId);
+        await signal(d, "staff");
+        return { status: "review" };
+      }
+      return { status: o.status, stale: true };
+    }
     const previous = list(
       await d.query<{
         order_id: string;
+        provider: string | null;
         status: string;
         updated_at: string;
         refunded: number;
       }>(
-        "select order_id,status,updated_at,refunded from payments where id=$1 for update",
+        "select order_id,provider,status,updated_at,refunded from payments where id=$1 for update",
         [v.paymentId],
       ),
     );
     if (previous) {
       requireState(
-        previous.order_id === o.id,
+        previous.order_id === o.id && (previous.provider === "stripe") === stripe,
         "La referencia del pago no coincide.",
       );
       if (
@@ -598,7 +653,7 @@ export async function applyPayment(raw: PaymentUpdate) {
     const otherPaid =
       o.settled_payment_id !== null && o.settled_payment_id !== v.paymentId;
     await d.query(
-      `insert into payments(id,order_id,amount,currency,status,refunded,fee,updated_at) values($1,$2,$3,$4,$5,$6,$7,$8) on conflict(id) do update set status=excluded.status,refunded=excluded.refunded,fee=coalesce(excluded.fee,payments.fee),updated_at=excluded.updated_at`,
+      `insert into payments(id,order_id,amount,currency,status,refunded,fee,updated_at,provider) values($1,$2,$3,$4,$5,$6,$7,$8,$9) on conflict(id) do update set status=excluded.status,refunded=excluded.refunded,fee=coalesce(excluded.fee,payments.fee),updated_at=excluded.updated_at`,
       [
         v.paymentId,
         o.id,
@@ -608,6 +663,7 @@ export async function applyPayment(raw: PaymentUpdate) {
         refunded,
         v.fee ?? null,
         v.updatedAt,
+        stripe ? "stripe" : v.environment ? "mercadopago" : null,
       ],
     );
     await d.query(
@@ -637,7 +693,12 @@ export async function applyPayment(raw: PaymentUpdate) {
       await signal(d, "staff");
       return { status: "review" };
     }
-    if (v.environment) {
+    if (stripe) {
+      await d.query(
+        "update stripe_attempts set payment_id=$2,status=$3,checked_at=now(),error=null where id=$1",
+        [v.attemptId, v.paymentId, v.status],
+      );
+    } else if (v.environment) {
       await d.query(
         `update mp_attempts set payment_id=$2,checked_at=now(),error=null,
         challenge=case when $3 in ('pending','processing') then coalesce($4::text::jsonb,challenge) end where order_id=$1`,
@@ -677,13 +738,7 @@ export async function applyPayment(raw: PaymentUpdate) {
     if (otherPaid) return { status: o.status };
     if (v.status === "approved") {
       if (!o.paid_at) {
-        const expiredBatch = list(
-          await d.query(
-            "select 1 from inventory_reservations r join dough_batches b on b.id=r.batch_id where r.order_id=$1 and (b.expires_at<=now() or b.status<>'ready')",
-            [o.id],
-          ),
-        );
-        if (o.status !== "pending" || expiredBatch) {
+        if (o.status !== "pending" || !s.open || !(await validReservation(d, o.id, s.limitDough))) {
           await d.query(
             "update orders set status='review',payment_status='approved_review',updated_at=now() where id=$1",
             [o.id],
@@ -694,7 +749,7 @@ export async function applyPayment(raw: PaymentUpdate) {
             s,
             o.id,
             "intervention",
-            "Pago recibido después de liberar la reserva",
+            s.open ? "Pago recibido sin reserva vigente" : "Pago recibido con cocina cerrada",
             true,
             v.paymentId,
           );
@@ -759,6 +814,15 @@ export async function applyPayment(raw: PaymentUpdate) {
         await d.query(
           "update orders set payment_status=$2,updated_at=now() where id=$1",
           [o.id, v.status],
+        );
+    } else if (stripe && !o.paid_at && ["rejected","cancelled"].includes(v.status)) {
+      // Mantener el mismo pedido y el vencimiento original al cambiar de método.
+      // Un rechazo con Intent todavía reutilizable no libera la exclusión.
+      if (o.status === "pending" || o.payment_status === "processing")
+        await d.query(
+          `update orders set payment_status=case when status='pending' then $2::text else 'expired' end,
+             updated_at=now() where id=$1`,
+          [o.id, v.status === "cancelled" ? "pending" : "processing"],
         );
     } else if (hosted && o.status === "pending" && ["rejected","cancelled"].includes(v.status)) {
       // Checkout Pro permite otro medio dentro de la misma preferencia hasta el vencimiento.

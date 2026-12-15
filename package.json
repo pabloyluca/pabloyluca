@@ -11,6 +11,9 @@
     "test:mp:browser": "playwright test --config tests/mp-browser/playwright.config.ts",
     "test:mp:pro": "PL_QA_CHECKOUT_PRO=1 playwright test --config tests/mp-browser/playwright.config.ts",
     "test:mp": "node --conditions=react-server --import tsx --test tests/mp-provider.contract.ts",
+    "test:stripe": "node --conditions=react-server --import tsx --test tests/stripe-provider.contract.ts",
+    "test:checkout": "node --conditions=react-server --import tsx --test tests/checkout-control.contract.ts",
+    "test:checkout:ui": "playwright test --config tests/checkout-ui/playwright.config.ts",
     "test:e2e": "playwright test",
     "sandbox:setup": "node scripts/setup-sandbox.mjs"
   },
@@ -19,6 +22,7 @@
   },
   "dependencies": {
     "@electric-sql/pglite": "0.6.0",
+    "@stripe/stripe-js": "10.5.0",
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.119.2",
     "@tailwindcss/postcss": "4.3.5",
@@ -30,6 +34,7 @@
     "react-dom": "19.3.1",
     "server-only": "0.0.1",
     "sharp": "0.35.5",
+    "stripe": "23.3.0",
     "tailwindcss": "4.3.5",
     "zod": "4.6.7"
   },

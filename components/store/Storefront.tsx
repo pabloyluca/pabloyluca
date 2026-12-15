@@ -17,11 +17,13 @@ import {
 } from "lucide-react";
 import { Live, useDoughExpiry } from "@/components/Live";
 import type { CartLine, Menu } from "@/lib/contracts";
-import { Cart } from "./Cart";
+import dynamic from "next/dynamic";
 import { Dialog } from "./Dialog";
 import { ProductCard } from "./ProductCard";
 import { ProductEditor } from "./ProductEditor";
 import { CART_KEY, linePrice, money, requestJson, restoreCart } from "./utils";
+
+const Cart = dynamic(() => import("./Cart").then(m => m.Cart));
 
 type Editor = { id: string; quantity: number; index?: number };
 type Info = "about" | "zones" | "nav" | null;
@@ -366,6 +368,7 @@ export function Storefront({
       )}
       {openCart && (
         <Cart
+          initialPostcode={postcode}
           menu={menu}
           sandbox={sandbox}
           cart={cart}

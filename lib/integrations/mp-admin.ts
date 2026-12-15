@@ -63,7 +63,7 @@ export async function paymentDashboard() {
     await d.query(`select p.id,o.number,o.id as reference,o.subtotal+o.fee as gross,o.channel,o.discount,o.fee as shipping,p.amount,p.fee,p.taxes,p.net,p.refunded,p.method,
     coalesce(p.provider_created_at,p.updated_at) as date,p.credited_at as credited,
     case when p.status='approved' and p.refunded>0 then case when p.refunded=p.amount then 'refunded' else 'partial_refund' end else p.status end as status
-    from payments p join orders o on o.id=p.order_id where o.payment_gateway<>'manual' order by p.updated_at desc limit 300`);
+    from payments p join orders o on o.id=p.order_id where o.payment_gateway<>'manual' and p.provider is distinct from 'stripe' order by p.updated_at desc limit 300`);
   return {
     settings: await paymentSettings(d),
     environment: simulator()
@@ -87,7 +87,7 @@ export async function paymentDashboard() {
 export async function refreshTransaction(paymentId: string) {
   const d = await db();
   const [row] = await d.query<{ order_id: string; payment_gateway: string }>(
-    "select order_id,payment_gateway from payments p join orders o on o.id=p.order_id where p.id=$1",
+    "select order_id,payment_gateway from payments p join orders o on o.id=p.order_id where p.id=$1 and p.provider is distinct from 'stripe'",
     [paymentId],
   );
   requireState(
@@ -116,6 +116,7 @@ export async function refundPayment(raw: unknown, actor: string) {
   const v = refundInput.parse(raw),
     d = await db();
   const local = simulator();
+  requireState(!v.paymentId.startsWith("pi_"), "Gestiona el reembolso en Stripe y concilia el pago.");
   if (!local) configuration(true);
   // Consultar el recurso antes de calcular el saldo permite incorporar reembolsos externos.
   if (!local) {
@@ -132,7 +133,7 @@ export async function refundPayment(raw: unknown, actor: string) {
       payment_gateway: string;
       currency: string;
     }>(
-      "select p.*,o.payment_gateway from payments p join orders o on o.id=p.order_id where p.id=$1 for update",
+      "select p.*,o.payment_gateway from payments p join orders o on o.id=p.order_id where p.id=$1 and p.provider is distinct from 'stripe' for update",
       [v.paymentId],
     );
     requireState(

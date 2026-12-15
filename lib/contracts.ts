@@ -139,6 +139,7 @@ export interface CheckoutResult {
   status: OrderStatus;
 }
 export interface Tracking {
+  stripeAttempt: boolean;
   flow?: "bricks" | "pro";
   estimatedAt?: string | null;
   address: string;
@@ -325,6 +326,8 @@ export interface AdminData {
   movements: Movement[];
 }
 export interface PaymentUpdate {
+  provider?: "stripe" | "mercadopago";
+  attemptId?: string;
   eventId: string;
   paymentId: string;
   orderId: string;

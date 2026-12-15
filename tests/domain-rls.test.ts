@@ -46,6 +46,11 @@ test("permisos PostgreSQL reales para anónimo, cliente, KITCHEN, ADMIN y OWNER 
       for (const table of [
         "orders",
         "payments",
+        "stripe_attempts",
+        "stripe_webhook_audit",
+        "checkout_events",
+        "checkout_flags",
+        "checkout_profiles",
         "finance_sales",
         "ingredients",
         "payment_preferences",

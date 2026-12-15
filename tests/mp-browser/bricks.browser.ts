@@ -1,5 +1,5 @@
 import { createHmac, randomUUID } from "node:crypto";
-import { writeFileSync } from "node:fs";
+import { sandboxLabels } from "./labels";
 import { test, expect } from "@playwright/test";
 import type { AdminData } from "../../lib/contracts";
 
@@ -18,7 +18,7 @@ test("Cocina, administración, Brick y pedido pagado", async ({
   });
   expect(login.headers().location).toBe("/admin");
   const read = async (): Promise<AdminData> =>
-    (await page.request.get("/api/admin")).json();
+    (await page.request.get("/api/admin", { maxRetries: 1 })).json();
   const op = async (action: string, payload: object) => {
     const result = await page.request.post("/api/ops", {
       data: { action, payload },
@@ -215,25 +215,7 @@ test("Cocina, administración, Brick y pedido pagado", async ({
     const stock = (state: AdminData) =>
       state.ingredients.find((i) => i.id === item.ingredientId)!.stock;
     expect(stock(paid)).toBeCloseTo(stock(closed) - item.quantity);
-    const claim = async () =>
-      (
-        await (
-          await request.post("/api/sandbox/print-agent", {
-            data: { action: "claim" },
-            headers: {
-              authorization: "Bearer " + process.env.PL_QA_PRINT_TOKEN,
-            },
-          })
-        ).json()
-      ).job;
-    const job = await claim();
-    expect(job.payload.channel).toBe("PEDIDO DIRECTO / WEB");
-    expect(job.payload.environment).toBe("SANDBOX");
-    expect(await claim()).toBeNull();
-    writeFileSync(
-      test.info().outputPath("label.json"),
-      JSON.stringify(job.payload),
-    );
+    await sandboxLabels(request).verify(1);
     await customer.goto("/");
     await expect(add).toBeEnabled();
     await expect(toggle).toContainText("Cocina abierta");

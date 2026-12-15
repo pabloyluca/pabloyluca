@@ -28,6 +28,8 @@ export const POST = api(async (req) => {
   if (order.status === "pending")
     await d.tx(async (tx) => {
       await lock(tx);
+      const [allowed] = await tx.query("select 1 from checkout_flags where singleton and brick");
+      if (!allowed) throw new HttpError(409, "El pago con tarjeta está desactivado.");
       await renewPaymentReservation(tx, order.id);
     });
   await applyPayment({

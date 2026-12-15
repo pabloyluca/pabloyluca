@@ -248,7 +248,7 @@ async function releaseUncreatedPayment(orderId: string) {
       `update orders set status='cancelled',payment_status='not_created',updated_at=now()
        where id=$1 and paid_at is null and checkout_flow='bricks'
          and status in ('pending','cancelled') and payment_status<>'not_created'
-         and not exists(select 1 from payments where order_id=$1)
+         and not exists(select 1 from payments where order_id=$1 and provider is distinct from 'stripe')
        returning id`, [orderId]);
     if (changed.length)
       await tx.query("update inventory_reservations set status='released' where order_id=$1 and status='held'", [orderId]);
@@ -330,6 +330,12 @@ export async function submitCard(token: string, raw: unknown) {
       ).length,
       "Este pedido ya tiene otro pago en curso.",
     );
+    const [active] = await tx.query(
+      "select 1 from stripe_attempts where order_id=$1 and status<>'cancelled'", [order.id],
+    );
+    requireState(!active, "Este pedido ya tiene un pago express en curso.");
+    const [enabled] = await tx.query("select 1 from checkout_flags where singleton and brick");
+    requireState(enabled, "El pago con tarjeta está desactivado.");
     const settings = await paymentSettings(tx);
     requireState(
       methods.some(m => m.id === form.payment_method_id && m.status === "active" && (

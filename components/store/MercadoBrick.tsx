@@ -1,5 +1,6 @@
 "use client";
 import Script from "next/script";
+import { trackCheckout } from "@/lib/checkout-analytics";
 import { useEffect, useRef, useState } from "react";
 import { requestJson } from "./utils";
 
@@ -67,6 +68,8 @@ export function MercadoBrick({
     async function onSubmit({ formData }: { formData: Form }) {
       if (busy.current) return;
       busy.current = true;
+      trackCheckout("payment_method_selected", "brick", token);
+      trackCheckout("payment_started", "brick", token);
       setError("");
       try {
         const {
@@ -95,6 +98,7 @@ export function MercadoBrick({
         );
         window.location.assign(response.tracking);
       } catch (e) {
+        trackCheckout("payment_failed", "brick", token);
         if (active)
           setError(
             e instanceof Error

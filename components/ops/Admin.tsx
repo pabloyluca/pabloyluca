@@ -52,6 +52,7 @@ import {
 } from "./shared";
 import { Pos } from "./Pos";
 import { MercadoPago } from "./MercadoPago";
+import { PaymentControl } from "./PaymentControl";
 import { Catalog, StoreConfig } from "./Catalog";
 import { Recipes, Inventory, Finance } from "./Resources";
 
@@ -321,6 +322,7 @@ export function Admin({ sandbox, hasTestKitchen, showGateway, isAdmin }: { isAdm
                   reports={section === "reports"}
                 />
               )}
+              {section === "settings" && <PaymentControl catalogOnly={!showGateway} />}
               {showGateway && (section === "finance" || section === "settings") && <MercadoPago settings={section==="settings"}/>}
               {section === "settings" && (
                 <StoreConfig

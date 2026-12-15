@@ -10,14 +10,38 @@ import { money, CART_KEY, requestJson, statusNames } from "./utils";
 export function TrackingView({
   token,
   publicKey,
+  expressKey,
 }: {
   token: string;
   publicKey?: string;
+  expressKey?: string;
 }) {
   const [order, setOrder] = useState<Tracking | null>(null);
   const [error, setError] = useState("");
   const [online, setOnline] = useState(true);
+  const [challenge, setChallenge] = useState("");
+  const [verifying, setVerifying] = useState(false);
   const version = useRef(0);
+  async function verify() {
+    if (verifying || !challenge || !expressKey) return;
+    setVerifying(true);
+    try {
+      const { loadStripe } = await import("@stripe/stripe-js/pure");
+      const stripe = await loadStripe(expressKey, { locale: "es-419" });
+      if (!stripe) throw Error();
+      await stripe.handleNextAction({ clientSecret: challenge });
+      await requestJson("/api/pagos/express", {
+        method: "POST", referrerPolicy: "origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token }),
+      });
+      refresh();
+    } catch {
+      setError("No se pudo verificar el pago. Consulta tu pedido antes de intentarlo otra vez.");
+    } finally {
+      setVerifying(false);
+    }
+  }
   const refresh = useCallback(() => {
     const current = ++version.current;
     requestJson<Tracking>("/api/track/" + encodeURIComponent(token))
@@ -69,6 +93,7 @@ export function TrackingView({
   useEffect(() => {
     if (
       !order?.attempt ||
+      verifying ||
       !["pending", "processing"].includes(order.paymentStatus) ||
       !online
     )
@@ -76,24 +101,27 @@ export function TrackingView({
     let active = true;
     const poll = async () => {
       try {
-        await requestJson("/api/pagos/conciliar", {
-          method: "POST",
+        const result = await requestJson<{ status?: string; clientSecret?: string }>(order.stripeAttempt ? "/api/pagos/express" : "/api/pagos/conciliar", {
+          method: "POST", referrerPolicy: "origin",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ token }),
         });
+        if (active && order.stripeAttempt)
+          setChallenge(result.status === "action" && result.clientSecret ? result.clientSecret : "");
       } catch {
         /* El webhook sigue activo. */
       }
       if (active) refresh();
     };
+    if (order.stripeAttempt) void poll();
     const timer = window.setInterval(poll, 12000);
     return () => {
       active = false;
       clearInterval(timer);
     };
-  }, [order?.attempt, order?.paymentStatus, online, token, refresh]);
+  }, [order?.attempt, order?.stripeAttempt, order?.paymentStatus, online, token, refresh, verifying]);
   const cancelReason: Record<string, string> = {
-    not_created: "Mercado Pago no pudo iniciar el pago. La reserva quedó liberada.",
+    not_created: "No se pudo iniciar el pago. La reserva quedó liberada.",
     rejected:
       "El proveedor rechazó el pago. Puedes volver al menú para intentarlo de nuevo.",
     expired: "La reserva venció antes de confirmar el pago.",
@@ -183,7 +211,12 @@ export function TrackingView({
                 </p>
               )}
             </section>
-            {order.flow !== "pro" && publicKey && order.paymentId && (
+            {order.stripeAttempt && order.status === "pending" && challenge && expressKey && (
+              <button type="button" className="pl-primary pl-wide" onClick={verify} disabled={!online || verifying}>
+                {verifying ? "Verificando…" : "Completar verificación"}
+              </button>
+            )}
+            {!order.stripeAttempt && order.flow !== "pro" && publicKey && order.paymentId && (
               <MercadoBrick
                 publicKey={publicKey}
                 token={token}

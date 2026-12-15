@@ -1,0 +1,176 @@
+.panel {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.providers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  gap: 12px;
+}
+
+.provider {
+  min-width: 0;
+  padding: 14px;
+  border-radius: 10px;
+  border: 1px solid var(--op-line);
+}
+
+.provider header,
+.provider dl > div,
+.options,
+.options label,
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.provider header,
+.provider dl > div {
+  justify-content: space-between;
+}
+
+.provider header span {
+  background: var(--op-soft);
+  font-size: 12px;
+  padding: 4px 9px;
+  border-radius: 18px;
+  font-weight: 600;
+}
+
+.panel h3,
+.panel legend,
+.panel summary {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--op-dark);
+}
+
+.provider dl {
+  display: grid;
+  gap: 5px;
+  margin: 12px 0 0;
+}
+
+.provider dl > div {
+  gap: 2px 8px;
+}
+
+.panel dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.provider dl,
+.panel form p,
+.panel dt,
+.metrics p {
+  font-size: 13px;
+}
+
+.panel dt,
+.panel form p,
+.metrics p {
+  color: var(--op-muted);
+}
+
+.panel form fieldset {
+  border: none;
+  margin: 16px 0;
+  min-width: 0;
+  padding: 0;
+}
+
+.panel legend {
+  padding: 0;
+}
+
+.options {
+  gap: 0 18px;
+  margin: 5px 0;
+}
+
+.options label {
+  min-height: 40px;
+  cursor: pointer;
+  flex-wrap: nowrap;
+}
+
+.options input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  flex: none;
+  accent-color: var(--op-green);
+}
+
+.actions {
+  margin-top: 14px;
+}
+
+.actions button:last-child {
+  margin-left: auto;
+}
+
+.panel .warning,
+.panel .warning summary {
+  color: #803d17;
+}
+
+.panel .warning {
+  margin-block: 10px;
+  background: #f9ebcd;
+  padding: 9px 12px;
+  border-radius: 8px;
+}
+
+.warning ul {
+  margin: 3px 0 0;
+  padding-left: 20px;
+}
+
+.panel .notice {
+  margin-bottom: 12px;
+  color: var(--op-green);
+}
+
+.panel summary {
+  cursor: pointer;
+}
+
+.metrics {
+  border-top: 1px solid var(--op-line);
+  padding-top: 14px;
+}
+
+.metrics dl {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr));
+}
+
+.metrics dd {
+  font-size: 20px;
+  color: var(--op-green);
+}
+
+.metrics p {
+  margin-block: 8px;
+}
+
+.metrics tfoot {
+  color: var(--op-dark);
+  font-weight: 700;
+  background: var(--op-soft);
+}
+
+@media (max-width: 560px) {
+  .actions button {
+    width: 100%;
+  }
+  .options {
+    display: grid;
+  }
+}

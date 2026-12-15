@@ -5,13 +5,14 @@ import base from "../../playwright.config";
 const fixtureSecret = process.env.MP_QA_SIGNATURE || randomUUID();
 process.env.MP_QA_SIGNATURE = fixtureSecret;
 
+const pro = process.env.PL_QA_CHECKOUT_PRO === "1";
 const agentToken = process.env.PL_QA_PRINT_TOKEN || randomUUID();
 process.env.PL_QA_PRINT_TOKEN = agentToken;
 export default defineConfig({
   ...base,
   testDir: ".",
-  testMatch: "bricks.browser.ts",
-  outputDir: "../../test-results/mp-browser",
+  testMatch: pro ? "pro.browser.ts" : "bricks.browser.ts",
+  outputDir: pro ? "../../test-results/mp-browser-pro" : "../../test-results/mp-browser",
   use: { ...base.use, baseURL: "http://localhost:3224", trace: "off" },
   webServer: {
     command:
@@ -23,7 +24,7 @@ export default defineConfig({
       COMMERCE_MODE: "sandbox",
       PABLO_DATA_DIR: "memory://",
       APP_URL: "https://checkout.example.invalid",
-      MP_CHECKOUT_FLOW: "bricks",
+      MP_CHECKOUT_FLOW: pro ? "pro" : "bricks",
       PRINT_AGENT_TOKEN: agentToken,
       MP_ENVIRONMENT: "test",
       MP_TEST_ACCESS_TOKEN:

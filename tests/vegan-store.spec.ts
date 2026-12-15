@@ -150,7 +150,7 @@ test("fotografía del CMS y pedido mixto de queso desde móvil hasta cocina", as
     await page.getByLabel("Nombre", { exact: true }).fill("Prueba de catálogo");
     await page.getByLabel("Teléfono", { exact: true }).fill("9985550101");
     await page
-      .getByLabel("Correo electrónico", { exact: true })
+      .getByLabel(/Correo para recibir el comprobante/)
       .fill("qa@example.test");
     await page
       .getByRole("button", { name: "Continuar al pago de prueba" })
