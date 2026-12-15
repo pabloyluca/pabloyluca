@@ -17,7 +17,7 @@ En la primera prueba física hay que verificar los gramajes y el ciclo habitual,
 
 Registrar existencias reales y verificar la masa lista. Solo después de la autorización del responsable, en **Editar La Nocciola** marcar **Disponible en la tienda**, confirmar existencias, receta y etiquetas, y guardar. El servidor valida el rol, los componentes y el saldo libre tras reservas. Reponer, reabrir la cocina y cambiar de día mantienen el bloqueo manual. Archivar y restaurar devuelve la ficha agotada.
 
-El checkout ofrece postre al entrar desde un carrito que aún no incluye uno. Mientras esté agotado, la oferta se descarta sin modificar el pedido. La modalidad Dolce del personalizador permanece desactivada.
+Si La Nocciola está agotada, la ficha sigue visible en Le Dolci y el carrito pasa directamente a Entrega y pago. El pop-up solo aparece al continuar desde el carrito cuando La Nocciola se puede agregar y el pedido aún no incluye postre. Si se agota con el pop-up abierto, el checkout continúa sin agregarla. La modalidad Dolce del personalizador permanece desactivada.
 
 ## Verificación local
 

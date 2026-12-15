@@ -235,8 +235,8 @@ try {
     await expect(page.locator(".pl-total dd")).toContainText(cents(split + option("arugula").price));
     await snap("carrito");
     await click("Continuar a entrega");
-    await expect(page.getByRole("dialog", { name: "¿Un postrecito?" })).toContainText("Agotada por hoy");
-    await click("Continuar sin postre");
+    await expect(page.getByRole("dialog", { name: "Entrega y pago" })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "¿Un postrecito?" })).toHaveCount(0);
     await page.getByLabel("Nombre", { exact: true }).fill("Cliente de prueba");
     await page.getByLabel("Teléfono", { exact: true }).fill("9985550101");
     await snap("checkout");

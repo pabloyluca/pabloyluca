@@ -19,7 +19,7 @@ import type {
   Mode,
   Tracking,
 } from "@/lib/contracts";
-import { isDolce } from "@/lib/dolci";
+import { isDolce, NOCCIOLA_ID } from "@/lib/dolci";
 import { DessertOffer } from "./Dolci";
 import { trackMia } from "@/lib/mia-events";
 import { miaIssue } from "@/lib/pizza-mia";
@@ -166,6 +166,18 @@ export function Cart({
     invalid ||
     !online ||
     (!menu.settings.pickup && !delivery);
+  const dessert = menu.products.find(p =>
+    p.id === NOCCIOLA_ID && isDolce(p) && !p.archived && p.available && p.standardAvailable !== false,
+  );
+  const canOfferDessert = !!dessert && !blocked && !menu.paymentNotice &&
+    cart.reduce((sum, line) => sum + line.quantity, 0) < 50 &&
+    !cart.some(line => menu.products.some(p => p.id === line.productId && isDolce(p)));
+
+  // Si se agota durante la oferta, continuar sin interrumpir el formulario al reponerla.
+  useEffect(() => {
+    if (!canOfferDessert) setOfferDessert(false);
+  }, [canOfferDessert]);
+
   function applyPromo() {
     const active = cartQuote(menu, cart, code, fee).promotion;
     setPromo(active ? active.code : "");
@@ -297,23 +309,16 @@ export function Cart({
       setBusy(false);
     }
   }
-  if (step === "checkout" && offerDessert && cart.length) {
-    const desserts = menu.products.filter(p => !p.archived && isDolce(p));
-    const dessert = desserts.find(p => p.available) ?? desserts[0];
-    const included = cart.some(line => desserts.some(p => p.id === line.productId));
-    if (dessert && !included) {
-      const full = cart.reduce((sum, line) => sum + line.quantity, 0) >= 50;
-      return (
-        <DessertOffer product={dessert} disabled={blocked || full}
-          onContinue={() => setOfferDessert(false)}
-          onAdd={() => {
-            if (blocked || full || !dessert.available) return;
-            onAddDessert(dessert.id);
-            setOfferDessert(false);
-          }}
-        />
-      );
-    }
+  if (offerDessert && canOfferDessert && dessert) {
+    return (
+      <DessertOffer product={dessert}
+        onContinue={() => setOfferDessert(false)}
+        onAdd={() => {
+          onAddDessert(dessert.id);
+          setOfferDessert(false);
+        }}
+      />
+    );
   }
   const total = (
     <div className="pl-total" aria-live="polite">
@@ -461,7 +466,7 @@ export function Cart({
                   disabled={blocked}
                   onClick={() => {
                     trackCheckout("checkout_started");
-                    setOfferDessert(true);
+                    setOfferDessert(canOfferDessert);
                     if (cart.some(l=>l.mia)) trackMia("pizza_mia_checkout_started");
                     setStep("checkout");
                     setError("");

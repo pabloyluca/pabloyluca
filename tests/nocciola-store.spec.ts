@@ -49,19 +49,15 @@ test("Le Dolci · catálogo, bloqueo HTTP, oferta al checkout y activación manu
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
       await section.screenshot({path:test.info().outputPath("le-dolci-"+width+".png")});
       const offer = await enterCheckout(page);
-      await expect(offer).toContainText("Agotada por hoy");
-      await expect(offer.getByRole("button",{name:/Agregar/})).toHaveCount(0);
-      await offer.locator("img").evaluate((img:HTMLImageElement)=>img.decode());
-      const skip = offer.getByRole("button",{name:"Continuar sin postre"});
-      await expect(skip).toBeInViewport({ratio:1});
+      const delivery = page.getByRole("dialog",{name:"Entrega y pago"});
+      await expect(delivery).toBeVisible();
+      await expect(offer).toHaveCount(0);
+      await expect(delivery.locator(".pl-total dd")).toContainText("$149");
       await page.screenshot({path:test.info().outputPath("checkout-"+width+".png")});
-      await skip.click();
-      await expect(page.locator(".pl-total dd")).toContainText("$149");
       await page.getByRole("button",{name:"Volver al carrito"}).click();
       await page.getByRole("button",{name:"Continuar a entrega"}).click();
-      await expect(offer).toBeVisible();
-      await page.keyboard.press("Escape");
-      await expect(page.getByRole("dialog",{name:"Entrega y pago"})).toBeVisible();
+      await expect(delivery).toBeVisible();
+      await expect(offer).toHaveCount(0);
       await page.evaluate(()=>localStorage.removeItem("pablo-luca.cart.v1"));
       await page.goto("about:blank");
     }
@@ -70,16 +66,43 @@ test("Le Dolci · catálogo, bloqueo HTTP, oferta al checkout y activación manu
       adjustments.push(topping);
     }
     expect((await read()).products.find(p => p.id === product.id)?.available).toBe(false);
-    await change("product.save",{...product,available:true,confirmStock:true,price:15500});
+    const activate = () => change("product.save",{...product,available:true,confirmStock:true,price:15500});
+    await activate();
     await page.goto("/");
     const upsell = await enterCheckout(page);
     await expect(upsell.locator("img")).toHaveAttribute("src",product.image);
+    const delivery = page.getByRole("dialog",{name:"Entrega y pago"});
+    const reenter = async () => {
+      await page.getByRole("button",{name:"Volver al carrito"}).click();
+      await page.getByRole("button",{name:"Continuar a entrega"}).click();
+      await expect(upsell).toBeVisible();
+    };
+    await upsell.getByRole("button",{name:"Continuar sin postre"}).click();
+    await expect(delivery).toBeVisible();
+    await expect(delivery.locator(".pl-total dd")).toContainText("$149");
+    await reenter();
+    await page.keyboard.press("Escape");
+    await expect(delivery).toBeVisible();
+    await reenter();
+
+    // El menú puede cambiar durante una oferta o mientras se llena el formulario.
+    await change("product.save",product);
+    await page.evaluate(() => window.dispatchEvent(new Event("pl:change")));
+    await expect(delivery).toBeVisible();
+    await expect(upsell).toHaveCount(0);
+    await activate();
+    await page.evaluate(() => window.dispatchEvent(new Event("pl:change")));
+    await expect(page.locator("#le-dolci button")).toBeEnabled();
+    await expect(delivery).toBeVisible();
+    await expect(upsell).toHaveCount(0);
+    await reenter();
     await upsell.getByRole("button",{name:"Agregar al pedido"}).click();
     await expect(page.locator(".pl-total dd")).toContainText("$304");
     await page.getByRole("button",{name:"Volver al carrito"}).click();
     await expect(page.getByText("1 × La Nocciola")).toBeVisible();
     await page.getByRole("button",{name:"Continuar a entrega"}).click();
-    await expect(page.getByRole("dialog",{name:"Entrega y pago"})).toBeVisible();
+    await expect(delivery).toBeVisible();
+    await expect(upsell).toHaveCount(0);
   } finally {
     await change("product.save",product);
     for (const t of adjustments) await change("movement.create",{ingredientId:t.ingredientId,quantity:-t.quantity,type:"adjustment",reason:"Fin de prueba local"});
