@@ -172,3 +172,32 @@ test("las operaciones web no alcanzan un folio de POS manual", async () => {
   await assert.rejects(applyPayment(event(a, { orderId: sale.id as string })), /mostrador/);
   assert.deepEqual(await tally(sale.id as string), before);
 });
+
+test("Aqua · el descuento y la etiqueta sobreviven a retirar Express con el pago en vuelo", async () => {
+  const d = await db();
+  await mutate("settings.save", { open: true, delivery: true }, "OWNER");
+  const zone = await mutate("zone.save", {
+    name: "Aqua", postcodes: ["77560"], fee: 0, enabled: true,
+  }, "OWNER");
+  await mutate("promotion.save", { code: "AQUA10", percent: 10, enabled: true }, "OWNER");
+  const delivery: CheckoutInput = {
+    ...input, mode: "delivery", address: "Calle Luna, Ext. 10, Int. 5A",
+    zoneId: zone.id as string, postcode: "77560", references: "Torre de prueba", promoCode: "aqua10",
+  };
+  await assert.rejects(checkout({ ...delivery, expectedTotal: 1 }, randomUUID()));
+  const order = await checkout(delivery, randomUUID());
+  assert.equal(order.total, 13410);
+  const attempt = await beginStripeAttempt(order.token, "apple_pay");
+  assert.equal(attempt.amount, order.total);
+  await d.query("update checkout_flags set express=false, apple_pay=false, google_pay=false, link=false, brick=true");
+  const payment = event(attempt);
+  await applyPayment(payment);
+  await applyPayment(payment);
+  const labels = await d.query(`select payload->>'customer' as customer, payload->>'phone' as phone,
+    payload->>'address' as address, payload->>'zone' as zone, payload->>'references' as instructions
+    from sandbox_label_jobs where original and order_id=$1`, [order.id]);
+  assert.deepEqual(labels, [{customer: input.name, phone: input.phone, zone: "Aqua",
+    address: delivery.address, instructions: delivery.references}]);
+  assert.equal((await tally(order.id)).sales, 1);
+  assert.equal((await tracking(order.token))?.paymentStatus, "approved");
+});

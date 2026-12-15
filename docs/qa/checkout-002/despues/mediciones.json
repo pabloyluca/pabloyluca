@@ -1,0 +1,137 @@
+{
+  "browser": "159.0.8154.59",
+  "samples": [
+    {
+      "route": "menu",
+      "sample": 1,
+      "width": 390,
+      "requests": 34,
+      "bytes": 2096377,
+      "jsBytes": 151371,
+      "lcpMs": 2292,
+      "cls": 0,
+      "overflow": false
+    },
+    {
+      "route": "pago",
+      "sample": 1,
+      "width": 390,
+      "requests": 16,
+      "bytes": 17644,
+      "jsBytes": 8174,
+      "lcpMs": 520,
+      "cls": 0,
+      "overflow": false
+    },
+    {
+      "route": "menu",
+      "sample": 2,
+      "width": 390,
+      "requests": 34,
+      "bytes": 2096378,
+      "jsBytes": 151371,
+      "lcpMs": 6756,
+      "cls": 0,
+      "overflow": false
+    },
+    {
+      "route": "pago",
+      "sample": 2,
+      "width": 390,
+      "requests": 16,
+      "bytes": 17644,
+      "jsBytes": 8174,
+      "lcpMs": 924,
+      "cls": 0,
+      "overflow": false
+    },
+    {
+      "route": "menu",
+      "sample": 3,
+      "width": 390,
+      "requests": 34,
+      "bytes": 2096378,
+      "jsBytes": 151371,
+      "lcpMs": 1076,
+      "cls": 0,
+      "overflow": false
+    },
+    {
+      "route": "pago",
+      "sample": 3,
+      "width": 390,
+      "requests": 16,
+      "bytes": 17644,
+      "jsBytes": 8174,
+      "lcpMs": 700,
+      "cls": 0,
+      "overflow": false
+    },
+    {
+      "route": "menu",
+      "sample": 1,
+      "width": 1366,
+      "requests": 29,
+      "bytes": 1778278,
+      "jsBytes": 151371,
+      "lcpMs": 452,
+      "cls": 0,
+      "overflow": false
+    },
+    {
+      "route": "pago",
+      "sample": 1,
+      "width": 1366,
+      "requests": 16,
+      "bytes": 17644,
+      "jsBytes": 8174,
+      "lcpMs": 256,
+      "cls": 0,
+      "overflow": false
+    },
+    {
+      "route": "menu",
+      "sample": 2,
+      "width": 1366,
+      "requests": 29,
+      "bytes": 1778277,
+      "jsBytes": 151371,
+      "lcpMs": 532,
+      "cls": 0,
+      "overflow": false
+    },
+    {
+      "route": "pago",
+      "sample": 2,
+      "width": 1366,
+      "requests": 16,
+      "bytes": 17644,
+      "jsBytes": 8174,
+      "lcpMs": 980,
+      "cls": 0,
+      "overflow": false
+    },
+    {
+      "route": "menu",
+      "sample": 3,
+      "width": 1366,
+      "requests": 29,
+      "bytes": 1778278,
+      "jsBytes": 151371,
+      "lcpMs": 1484,
+      "cls": 0,
+      "overflow": false
+    },
+    {
+      "route": "pago",
+      "sample": 3,
+      "width": 1366,
+      "requests": 16,
+      "bytes": 17644,
+      "jsBytes": 8174,
+      "lcpMs": 2784,
+      "cls": 0,
+      "overflow": false
+    }
+  ]
+}
