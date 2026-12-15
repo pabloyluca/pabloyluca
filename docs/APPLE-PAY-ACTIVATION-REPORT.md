@@ -2,7 +2,20 @@
 
 **Pablo & Luca · 15 de diciembre de 2026 · BLOCKED para el Beto Test**
 
-La tienda publicada ofrece Mercado Pago como alternativa configurada. Stripe todavía no se ofrece al público. **No se ha autorizado ni procesado una compra real en esta fase.** La siguiente intervención corresponde al titular en [Stripe Dashboard](https://dashboard.stripe.com/). El selector de NeumoPractice permite iniciar el alta de una cuenta independiente mediante **Create → Create account**. Consultar [datos requeridos y configuración por entorno](PAYMENT-PROVIDERS-STATUS.md).
+**La cuenta independiente de Pablo & Luca ya existe.** El correo consta como verificado y Stripe muestra México. La siguiente acción del titular es confirmar **Business type** en **Activate Payments**. Los dos dominios ya están habilitados para Apple Pay en el sandbox de Stripe. El acceso a la configuración LIVE dirige a la verificación del negocio. [Guía por entorno](PAYMENT-PROVIDERS-STATUS.md).
+
+La tienda publicada sigue ofreciendo Mercado Pago. No se ha procesado ninguna compra real ni se han cambiado los métodos de la tienda.
+
+## Evidencia posterior al alta de la cuenta
+
+| Estado | Comprobación | Observación |
+|---|---|---|
+| PASS | Cuenta separada | El Dashboard identificó Pablo & Luca y su sandbox. Los identificadores difieren de NeumoPractice. El conector y la CLI siguen vinculados únicamente al comercio anterior. |
+| PASS | Dominios de Stripe TEST | Se registraron `www.pabloyluca.com` y `pabloyluca.com`. La vista de dominios con el filtro **Apple Pay enabled** devolvió ambos hosts tras recargar. |
+| PASS | Configuración de métodos TEST | Apple Pay, tarjetas y Link habilitados. Google Pay deshabilitado. Se conservaron los valores del proveedor. |
+| PENDING USER ACTION | Activación comercial | El Dashboard indica 10 %, paso **Select business type**, país México. Faltan la confirmación fiscal del titular, el negocio, el banco y la revisión final. |
+| BLOCKED | Registro LIVE | La interfaz de dominios LIVE redirigió a la activación. No se pudo comprobar la capacidad de cobros ni la de liquidaciones. |
+| NOT TESTED | Pago del dispositivo | La validación del dominio en Stripe no incluye ningún pago, carga del botón oficial en iPhone, autorización ni prueba de Face ID. |
 
 ## Corte de producción
 
@@ -12,8 +25,7 @@ La tienda publicada ofrece Mercado Pago como alternativa configurada. Stripe tod
 | PASS | Lectura de tienda | `GET /api/menu` devolvió 200 con 11 productos. Margherita disponible a 13 900 centavos, **$139 MXN**. Venta directa y pickup habilitados. Cocina cerrada y entrega apagada. La zona Caseta 135 Aqua / Río figuraba con tarifa cero. |
 | PASS | Métodos y permisos | `GET /api/pagos/express` devolvió 200 con `{"brick":true,"stripe":null}`. `GET /api/admin/checkout` sin sesión devolvió 401. Base con Brick, crédito y débito activos. Express, Apple Pay, Google Pay y Link apagados. |
 | PASS | Red y seguridad | Los dos hosts tienen HTTPS válido. El raíz redirige al canónico www. No hubo cambios de DNS. |
-| PENDING USER ACTION | Cuenta de comercio | Falta alta y validación por el titular. La autorización de NeumoPractice da acceso a esa cuenta. No acredita una cuenta de Pablo & Luca. |
-| BLOCKED | Stripe TEST y LIVE | Pendientes cuenta, capacidades, banco, tarifas, dominios registrados, claves segregadas, webhook y prueba real del elemento. |
+| BLOCKED | Credenciales y eventos | Pendientes el acceso de integración a la cuenta nueva, las claves segregadas, la comprobación de capacidades y los webhooks. La configuración de dominio TEST se completó en el Dashboard. |
 | FAIL | Aislamiento del Preview actual | Coincidencia del host público de Supabase con producción. El proyecto remoto de KDS no está al día para checkout. El piloto local no dependió de ninguno de los dos. |
 | FAIL | Recuperación programada | Sin tarea de pagos cada cinco minutos ni `CRON_SECRET` en el proyecto. El cron diario de otra ruta no cubre el requisito. |
 | NOT TESTED | Entrega automática actual de Mercado Pago | En el historial se observó un 401 del 4 de diciembre y cuatro resultados sin error registrado. Último registro observado el 12 de diciembre a las 22:37:34 UTC. Falta una entrega automática reciente validada para el vendedor. |
@@ -21,7 +33,7 @@ La tienda publicada ofrece Mercado Pago como alternativa configurada. Stripe tod
 
 ## Pruebas aisladas
 
-**90 casos distintos aprobados** en los grupos finales. Se suman 45 de lógica, 15 de contratos y 30 de Playwright. Tres casos de interfaz se repitieron en WebKit móvil emulado. El ensayo de PostgreSQL nativo se registra aparte. Ninguna ejecución envió una transacción a un proveedor de pagos.
+**90 casos distintos aprobados** en los grupos finales. Se suman 45 de lógica, 15 de contratos y 30 de Playwright. Tres casos de interfaz se repitieron en WebKit móvil emulado. El ensayo de PostgreSQL nativo se registra aparte. Ninguna ejecución envió una transacción a un proveedor de pagos. Esta batería corresponde al candidato `b9269b9`. El segundo corte actualizó exclusivamente documentación y evidencias. Se repitieron las lecturas de los hosts, el menú y los métodos públicos.
 
 | Estado | Prueba | Resultado y límite |
 |---|---|---|

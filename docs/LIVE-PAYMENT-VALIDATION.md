@@ -4,7 +4,15 @@
 
 El propietario autoriza una sola operación desde su iPhone cuando se confirme que el piloto está listo. La prueba local carece de valor financiero. El tiempo objetivo para el cliente recurrente es menor de 15 segundos y permanece sin medir.
 
+## Verificado en la cuenta nueva
+
+- [x] El Dashboard muestra Pablo & Luca y su sandbox bajo el mismo acceso del titular. País México y correo verificado.
+- [x] Se registraron www y raíz en Stripe TEST y se comprobó por segunda vez su presencia con el filtro **Apple Pay enabled**.
+- [x] La lectura posterior mantuvo el precio de $139 MXN y la disponibilidad de Mercado Pago. El sitio no ofrecía Stripe.
+
 ## Antes de convocar la prueba
+
+- [ ] El titular completa **Activate Payments** en la cuenta existente. Al segundo corte, el flujo LIVE seguía en **Select business type** al 10 %.
 
 - [ ] Verificar en la cuenta propia de Pablo & Luca el país, la moneda, las tarjetas, Apple Pay, los cobros y las liquidaciones. Confirmar con el titular banco, descriptor, políticas, tarifas y soporte.
 - [ ] Confirmar [dominios, credenciales y eventos](PAYMENT-PROVIDERS-STATUS.md) en sus entornos correctos. Probar el elemento con Stripe TEST en HTTPS y una wallet compatible, también su cancelación, un rechazo, la entrega firmada automática, el reenvío y la recuperación sin navegador. Comprobar el fallback de Mercado Pago con su vendedor de pruebas.

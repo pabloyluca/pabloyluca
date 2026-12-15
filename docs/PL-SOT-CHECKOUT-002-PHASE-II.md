@@ -6,9 +6,13 @@
 
 ## Decisión y alcance
 
-Conservar Mercado Pago Bricks para tarjeta y reutilizar Stripe Express Checkout Element para Apple Pay. Google Pay y Link quedan preparados y apagados. El titular indicó que Luzela corresponde a la sesión de NeumoPractice. El acceso puede ser común. Los cobros, eventos, secretos y conciliación de Pablo & Luca requieren una cuenta Stripe independiente según la instrucción de separar ingresos. La sesión autorizada solo mostró NeumoPractice.
+Conservar Mercado Pago Bricks para tarjeta y reutilizar Stripe Express Checkout Element para Apple Pay. Google Pay y Link quedan preparados y apagados. El titular indicó que Luzela corresponde a la sesión de NeumoPractice. El acceso puede ser común. Los cobros, eventos, secretos y conciliación de Pablo & Luca requieren una cuenta Stripe independiente según la instrucción de separar ingresos. El titular creó la cuenta independiente de Pablo & Luca y el Dashboard confirmó su sandbox y su cuenta mexicana. El conector y la CLI aún solo tienen acceso a NeumoPractice. No se usaron las claves de ese comercio.
 
-Esta rama contiene un candidato local. El sitio sigue con el código anterior. No se cambió la configuración remota, no se publicaron cambios y no se hizo ningún cobro o devolución. No se alteraron la cocina real, los canales, las recetas, el inventario, los precios, la marca ni las fotografías originales.
+**Avance del 15 de diciembre, segundo corte.** En el sandbox de Pablo & Luca se registraron `pabloyluca.com` y `www.pabloyluca.com`. Tras recargar la lista, los dos siguieron visibles con los filtros **Enabled** y **Apple Pay enabled**. Stripe mostró tarjetas, Apple Pay y Link habilitados en TEST. Google Pay figuró deshabilitado. La comprobación es de configuración, queda pendiente el pago con una wallet.
+
+Stripe LIVE dirige a **Activate Payments → Select business type** al intentar acceder a los dominios. El alta está al 10 %. El titular debe confirmar su régimen y completar la verificación, incluidos los datos del negocio y del banco. No se eligió un régimen en su nombre.
+
+El código de la rama continúa como candidato local. Los únicos cambios de servicio fueron los dos registros de dominio en Stripe TEST. Se conservaron la tienda publicada, los métodos de producción, la cocina, los canales, las recetas, el inventario, los precios, la marca y las fotografías. No hubo cargos, devoluciones ni despliegues.
 
 ## Punto de restauración
 
