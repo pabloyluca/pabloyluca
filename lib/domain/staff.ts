@@ -8,6 +8,8 @@ import { randomUUID } from "node:crypto";
 import { reprintOrder } from "./label-jobs";
 import { saveChannelPresentation } from "./channel-editor";
 import { discountAmount } from "../price";
+import { isDolce, NOCCIOLA_ID } from "../dolci";
+import { shortages } from "../stock-availability";
 import { z } from "zod";
 import { catalogPosEnabled, isCatalogCMS } from "../mode";
 import { db, type DB } from "../db";
@@ -141,6 +143,9 @@ const productSchema = z
     description: txt(800),
     price: money,
     image: website,
+    promoImage: website.optional(),
+    isNew: z.boolean().optional(),
+    confirmStock: z.boolean().optional(),
     ingredients: z.array(clean(100)).max(80),
     removable: z.array(clean(100)).max(80),
     available: z.boolean(),
@@ -277,7 +282,21 @@ const held = (d: DB, id: string) =>
       [id],
     )
     .then((r) => r[0].n);
-async function catalog(d: DB, action: string, raw: unknown) {
+// Las etiquetas vinculan la receta a insumos del ERP aunque el proveedor los renombre.
+async function validateNocciolaRecipe(d: DB) {
+  const [recipe] = await d.query<{ valid: boolean }>(`
+    with required(label, category) as (values
+      ('Masa artesanal','masa'), ('Nutella','toppings'), ('Avellanas tostadas','toppings'),
+      ('Azúcar glass','toppings'), ('Caja','empaque')
+    ), lines as (select * from recipe_items where product_id=$1)
+    select (select count(*) from lines)=5 and count(distinct l.label)=5
+      and count(distinct r.ingredient_id)=5 as valid
+    from lines r join product_ingredient_labels l using (product_id,ingredient_id)
+    join required x on x.label=l.label and x.category=r.category`, [NOCCIOLA_ID]);
+  requireState(recipe.valid, "Revisa la receta de La Nocciola. Debe incluir masa, Nutella, avellanas, azúcar glass y caja.");
+}
+
+async function catalog(d: DB, action: string, raw: unknown, config: Settings) {
   if (action === "product.save") {
     const v = productSchema.parse(raw);
     requireState(
@@ -288,17 +307,32 @@ async function catalog(d: DB, action: string, raw: unknown) {
     let ingredientsChanged = false;
     if (v.id) {
       const current = list(
-        await d.query<{ ingredients: string[] }>(
-          "select ingredients from products where id=$1",
+        await d.query<{ ingredients: string[]; category: string; available: boolean; archived: boolean }>(
+          "select ingredients,category,available,archived from products where id=$1",
           [v.id],
         ),
       );
       requireState(current, "Producto desconocido.", 404);
-      if (
-        JSON.stringify([...current.ingredients].sort()) !==
-        JSON.stringify([...v.ingredients].sort())
-      ) {
-        ingredientsChanged = true;
+      ingredientsChanged = JSON.stringify([...current.ingredients].sort()) !==
+        JSON.stringify([...v.ingredients].sort());
+      if (v.id === NOCCIOLA_ID) {
+        requireState(!ingredientsChanged && !v.removable.length && (!v.cheeseMode || v.cheeseMode === "none")
+          && !v.dietVerified, "La Nocciola se prepara sin queso ni personalizaciones.", 422);
+      }
+      if (isDolce(current) && v.available) {
+        requireState(!v.archived && !current.archived, "Restaura primero la pizza como agotada.");
+        if (!current.available) {
+          requireState(v.confirmStock, "Confirma las existencias antes de habilitar la venta.");
+          if (v.id === NOCCIOLA_ID) await validateNocciolaRecipe(d);
+          // Mismo bloqueo de comercio y mismas porciones netas de reservas que el checkout.
+          const product = (await products(d, false, config.limitDough)).find(p => p.id === v.id);
+          const portions = product?.stockPortions?.standard;
+          requireState(portions?.length, "Falta la receta de inventario.");
+          const missing = shortages([{ portions, quantity: 1, removed: [] }]);
+          requireState(!missing.length, "Faltan existencias de " + missing.map(m => m.name).join(", ") + ".");
+        }
+      }
+      if (ingredientsChanged) {
         await d.query("update recipes set complete=false where product_id=$1", [
           v.id,
         ]);
@@ -331,13 +365,16 @@ async function catalog(d: DB, action: string, raw: unknown) {
       [p.id],
     );
     await d.query(
-      `update products set cheese_mode=coalesce($2,cheese_mode),diet_class=coalesce($3,diet_class),diet_verified=case when $5 then false else coalesce($4,diet_verified) end where id=$1`,
+      `update products set cheese_mode=coalesce($2,cheese_mode),diet_class=coalesce($3,diet_class),diet_verified=case when $5 then false else coalesce($4,diet_verified) end,
+        promo_image=coalesce($6,promo_image),is_new=coalesce($7,is_new) where id=$1`,
       [
         p.id,
         v.cheeseMode ?? null,
         v.dietClass ?? null,
         v.dietVerified ?? null,
         ingredientsChanged,
+        v.promoImage ?? null,
+        v.isNew ?? null,
       ],
     );
     return p;
@@ -515,6 +552,10 @@ async function inventory(d: DB, action: string, raw: unknown, s: Settings) {
           convert(row.quantity, row.unit, i.unit),
         ],
       );
+    }
+    if (v.productId === NOCCIOLA_ID) {
+      const [product] = await d.query<{ available: boolean }>("select available from products where id=$1", [v.productId]);
+      if (product.available || v.complete) await validateNocciolaRecipe(d);
     }
     return { id: v.productId };
   }
@@ -1010,7 +1051,7 @@ export async function mutate(
       action.startsWith("product.") ||
       ["promotion.save", "zone.save"].includes(action)
     )
-      result = await catalog(d, action, payload);
+      result = await catalog(d, action, payload, s);
     else if (
       [
         "ingredient.save",

@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { continueWithoutDessert } from "./checkout-ui/delivery";
 import type { AdminData } from "../lib/contracts";
 
 test("cocina sincronizada y administración fuera de turno", async ({ page, browser, baseURL }) => {
@@ -57,7 +58,7 @@ test("cocina sincronizada y administración fuera de turno", async ({ page, brow
     await add.click();
     await customer.getByRole("button", { name: /Agregar al carrito/ }).click();
     await customer.getByRole("button", { name: "Carrito (1)", exact: true }).click();
-    await customer.getByRole("button", { name: /Continuar a entrega/ }).click();
+    await continueWithoutDessert(customer);
     const pay = customer.getByRole("button", { name: /Continuar al pago de prueba/ });
     await expect(pay).toBeEnabled();
     expect((await read()).expenses.some(e => e.id === expense.id)).toBe(true);

@@ -1,6 +1,7 @@
 import { createHmac, randomUUID } from "node:crypto";
 import { sandboxLabels } from "./labels";
 import { test, expect } from "@playwright/test";
+import { continueWithoutDessert } from "../checkout-ui/delivery";
 import type { AdminData } from "../../lib/contracts";
 
 test("Cocina, administración, Brick y pedido pagado", async ({
@@ -122,7 +123,7 @@ test("Cocina, administración, Brick y pedido pagado", async ({
     await customer
       .getByRole("button", { name: "Carrito (1)", exact: true })
       .click();
-    await customer.getByRole("button", { name: /Continuar a entrega/ }).click();
+    await continueWithoutDessert(customer);
     const pay = customer.getByRole("button", {
       name: /Continuar al pago de prueba/,
     });

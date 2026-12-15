@@ -10,6 +10,7 @@ import postgres from "postgres";
 import { assertMiaNative } from "../tests/mia-native.fixture.mjs";
 import { assertCheckoutRoles } from "../tests/express-rls.fixture.ts";
 import { checkout, applyPayment } from "../lib/domain/commerce.ts";
+import { NOCCIOLA_ID } from "../lib/dolci.ts";
 import { beginStripeAttempt } from "../lib/domain/express.ts";
 
 assert.ok(process.argv[2], "Indica la carpeta bin de PostgreSQL");
@@ -45,6 +46,15 @@ try {
     insert into dough_batches(prepared_at,flour,hydration,yeast,salt,ball_weight,balls,remaining,ferment_start,ferment_hours,expires_at,status)
       values(now(),9000,65,25,180,250,1,1,now(),24,now()+interval '30 days','ready');
   `).simple();
+  // Alta sobre una tienda existente, repetición y seguridad del rol web.
+  const nocciola = await readFile("supabase/catalog/la-nocciola.sql", "utf8");
+  await setup.unsafe(nocciola);
+  await setup.unsafe(nocciola);
+  const [dessert] = await setup`select p.available,p.archived,p.price,p.is_new,
+    count(*)::int as lines,count(*) filter(where i.stock=0 and i.unit_cost is null)::int as unset
+    from products p join recipe_items r on r.product_id=p.id join ingredients i on i.id=r.ingredient_id
+    where p.id=${NOCCIOLA_ID} group by p.id`;
+  assert.deepEqual(dessert, {available:false,archived:false,price:14900,is_new:true,lines:5,unset:3});
   // webDb cambia el rol localmente a pl_web_checkout en cada transacción.
   // El valor «production» de las filas de prueba sólo satisface la política SQL.
   Object.assign(process.env, {COMMERCE_MODE:"catalog-cms", MP_ENVIRONMENT:"production",
@@ -61,6 +71,13 @@ try {
     name:"Persona de prueba", phone:"9985559999", mode:"pickup",
     items:[{productId:"00000000-0000-4000-8001-000000000002", quantity:1, removed:[], note:""}],
   };
+  const unavailable = () => checkout({...dough,items:[{...dough.items[0],productId:NOCCIOLA_ID}]},randomUUID());
+  await assert.rejects(unavailable(), /ya no está disponible/);
+  await setup`update ingredients set stock=1000 where id in
+    (select ingredient_id from recipe_items where product_id=${NOCCIOLA_ID} and category='toppings')`;
+  await assert.rejects(unavailable(), /ya no está disponible/);
+  assert.equal((await setup`select 1 from order_items where product_id=${NOCCIOLA_ID}`).length,0);
+  console.log("PASS · La Nocciola, alta idempotente, sin costos ni stock de toppings y bloqueo web incluso tras reponer");
   const paired = await Promise.allSettled([checkout(dough, randomUUID()), checkout(dough, randomUUID())]);
   const failed = paired.filter(p => p.status === "rejected");
   if (failed.length > 1) throw failed[0].reason;

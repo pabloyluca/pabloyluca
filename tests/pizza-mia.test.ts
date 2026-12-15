@@ -31,7 +31,7 @@ const expireAll = async () => {
   await expireReservations();
 };
 const stock = async (code: number) => (await (await db()).query<{stock: number}>(
-  "select stock::float8 stock from ingredients where right(id::text,3)::int=$1", [code]))[0].stock;
+  "select stock::float8 stock from ingredients where id=$1", ["00000000-0000-4000-8002-" + String(code).padStart(12, "0")]))[0].stock;
 const config = async (patch: Partial<ReturnType<typeof defaultMiaConfig>>) => {
   const next = { ...defaultMiaConfig(true), ...patch };
   await (await db()).query("update store_settings set value=jsonb_set(value,'{mia}',$1::text::jsonb)", [JSON.stringify(next)]);

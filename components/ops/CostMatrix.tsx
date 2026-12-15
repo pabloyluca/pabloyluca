@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import type { AdminData } from "@/lib/contracts";
+import { isDolce } from "@/lib/dolci";
 import { platformIds } from "@/lib/sales-channels";
 import { Panel, Field, money } from "./shared";
 
@@ -65,7 +66,8 @@ export function CostMatrix({ data }: { data: AdminData }) {
                   platform != null && channel?.commission != null
                     ? (platform * channel.commission) / 100
                     : null;
-                const known =
+                // La receta preliminar de postres no tiene costos de compra confirmados.
+                const known = isDolce(p) ? r?.cost != null :
                   !!r?.items.length &&
                   r.items.some(
                     (x) =>

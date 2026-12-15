@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { Live } from "@/components/Live";
 import type { KitchenData, KitchenOrder, Unit } from "@/lib/contracts";
+import { PreparationGuide } from "./PreparationGuide";
 import { orderNo, useOps, type Mutate } from "./shared";
 
 const columns = [
@@ -520,6 +521,7 @@ function UnitCard({
         </div>
         {u.status === "ready" && <Check aria-label="Lista" className="kds-ready" />}
       </div>
+      <PreparationGuide unit={u} />
       {u.mia && <MiaRecipe unit={u} />}
       {u.status === "queued" && u.endsAt && (
         <strong role="timer" aria-label={"Preparación de " + u.name + " " + (index + 1)}>

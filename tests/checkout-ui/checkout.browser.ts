@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { continueWithoutDessert } from "./delivery";
 import type { Menu } from "../../lib/contracts";
 
 test.beforeEach(async ({ request, baseURL }) => {
@@ -31,7 +32,7 @@ test("invitado, Aqua, recuperación privada y eliminación en móvil", async ({ 
     await page.getByRole("button", {name:"Personalizar Pepperoni", exact:true}).click();
     await page.getByRole("button", {name:/Agregar al carrito/}).click();
     await page.locator(".pl-float-cart").click();
-    await page.getByRole("button", {name:/Continuar a entrega/}).click();
+    await continueWithoutDessert(page);
   };
   await start();
   const checkout = page.locator(".pl-guest"), pay = checkout.getByRole("button", {name:"Continuar al pago de prueba"});

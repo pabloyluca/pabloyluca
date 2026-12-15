@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { continueWithoutDessert } from "./checkout-ui/delivery";
 import { writeFile } from "node:fs/promises";
 import type { AdminData, KitchenData, Menu } from "../lib/contracts";
 
@@ -102,7 +103,7 @@ test(`un pago sandbox con ${pizza} crea tres unidades y conserva sus cronómetro
     await page.evaluate(() => window.dispatchEvent(new Event("pl:change")));
     await expect(page.locator(".pl-total dd")).toContainText("$546");
     await page.unroute("**/api/menu");
-    await page.getByRole("button", { name: /Continuar a entrega/ }).click();
+    await continueWithoutDessert(page);
     await page.getByLabel("Nombre", { exact: true }).fill("Prueba Cocina");
     await page.getByLabel("Teléfono", { exact: true }).fill("9985550101");
     await page

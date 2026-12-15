@@ -5,6 +5,7 @@ import { queueDirectLabels } from "./label-jobs";
 import { checkTakingPayments, gateway, simulator, webCheckoutFlow } from "../integrations/mp-config";
 import { platformIds, platformNames, storefrontChannels } from "../sales-channels";
 import { discountAmount } from "../price";
+import { canCustomizePizza } from "../dolci";
 import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
 import { db, webDb, type DB } from "../db";
@@ -208,6 +209,11 @@ export async function quote(
     requireState(
       p && p.available && !p.archived,
       "Una pizza ya no está disponible.",
+    );
+    requireState(
+      canCustomizePizza(p) || (!x.mia && !x.cheese && !x.removed.length),
+      "Las pizzas dulces todavía no admiten personalización.",
+      422,
     );
     const c = costs.find(r => r.productId === p.id);
     if (x.mia) {

@@ -1,5 +1,6 @@
 "use client";
 import { MotherRecipes } from "./MotherRecipes";
+import { isDolce, NOCCIOLA_ID } from "@/lib/dolci";
 import { CostMatrix } from "./CostMatrix";
 import { useEffect, useState, type FormEvent } from "react";
 import {
@@ -269,13 +270,14 @@ export function Recipes({ data, mutate }: Props) {
     </>
   );
 }
-function RecipeEditor({
+export function RecipeEditor({
   data,
   mutate,
   product,
   onClose,
 }: Props & { product: Product; onClose: () => void }) {
   const recipe = data.recipes.find((r) => r.productId === product.id);
+  const sweet = isDolce(product);
   const [items, setItems] = useState<RecipeItem[]>(recipe?.items ?? []),
     [costPending, setCostPending] = useState(recipe?.costPending ?? false),
     [complete, setComplete] = useState(recipe?.complete ?? false),
@@ -297,16 +299,21 @@ function RecipeEditor({
         complete,
         costPending,
         items,
-      })
+      }, setError)
     )
       onClose();
-    else setError("No se pudo guardar la receta. Revisa las porciones.");
   }
   return (
     <Drawer title={"Receta · " + product.name} onClose={onClose}>
       <form className="op-form" onSubmit={save}>
         {product.image && (
           <img className="op-recipe-photo" src={product.image} alt="" />
+        )}
+        {product.id === NOCCIOLA_ID && (
+          <p className="op-hint">
+            Usa una bolita de masa y una caja. Valida los gramajes en la primera preparación.
+            Agrega Nutella, avellanas y azúcar glass después del horno.
+          </p>
         )}
         {items.map((r, idx) => {
           const ing = data.ingredients.find((i) => i.id === r.ingredientId);
@@ -411,6 +418,7 @@ function RecipeEditor({
             <span>{c}</span>
             <b>
               {money(
+                sweet && items.some((item, idx) => item.category === c && costs[idx] == null) ? null :
                 Math.round(
                   items.reduce(
                     (n, r, i) => n + (r.category === c ? (costs[i] ?? 0) : 0),
@@ -431,7 +439,11 @@ function RecipeEditor({
             {money(costs.some((value) => value != null) ? total : null)}
           </strong>
         </div>
-        <p>Contribución directa estimada · {money(product.price - total)} · Margen {product.price ? formatNum((product.price - total) / product.price * 100) + "%" : "Pendiente"}</p>
+        {sweet && (!complete || costs.includes(null)) ? (
+          <p>Margen pendiente hasta registrar los costos de todos los insumos.</p>
+        ) : (
+          <p>Contribución directa estimada · {money(product.price - total)} · Margen {product.price ? formatNum((product.price - total) / product.price * 100) + "%" : "Pendiente"}</p>
+        )}
         <label className="op-check">
           <input
             type="checkbox"

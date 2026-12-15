@@ -58,7 +58,25 @@ after(async () => {
 });
 test("seed cerrado, precios de referencia y costos parciales", async () => {
   const m = await getMenu();
-  assert.equal(m.products.length, 11);
+  assert.equal(m.products.length, 12);
+  const savory = m.products.filter((p) => p.category !== "Le Dolci");
+  assert.deepEqual(savory.map((p) => [p.name, p.price]), [
+    ["Margherita", 13900],
+    ["Pepperoni", 14900],
+    ["Pepperoni & Olive", 15900],
+    ["Mare e Monte", 26900],
+    ["Salmone", 25900],
+    ["Tonno", 24900],
+    ["Bosco Vegana", 17900],
+    ["Olive Nere", 14900],
+    ["Funghi", 14900],
+    ["Pepperoni & Funghi", 15900],
+    ["SERRANO", 24900],
+  ]);
+  const dessert = m.products.find((p) => p.category === "Le Dolci");
+  assert.equal(dessert?.name, "La Nocciola");
+  assert.equal(dessert?.price, 14900);
+  assert.equal(dessert?.available, false);
   assert.equal(m.settings.open, false);
   assert.equal(m.products[1].price, 14900);
   const r = (await adminData()).recipes.find((r) => r.productId === product)!;

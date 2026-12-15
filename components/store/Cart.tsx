@@ -19,6 +19,8 @@ import type {
   Mode,
   Tracking,
 } from "@/lib/contracts";
+import { isDolce } from "@/lib/dolci";
+import { DessertOffer } from "./Dolci";
 import { trackMia } from "@/lib/mia-events";
 import { miaIssue } from "@/lib/pizza-mia";
 import { summary } from "./mia-composition";
@@ -42,6 +44,7 @@ interface Props {
   onDuplicate: (index: number)=>void;
   onQuantity: (index:number,quantity:number)=>void;
   onEdit: (index: number) => void;
+  onAddDessert: (id: string) => void;
   onRemove: (index: number) => void;
   sandbox: boolean;
   refresh: () => void;
@@ -52,6 +55,7 @@ export function Cart({
   menu,
   cart,
   onClose,
+  onAddDessert,
   onEdit, onDuplicate, onQuantity,
   onRemove,
   sandbox,
@@ -59,6 +63,7 @@ export function Cart({
   online,
 }: Props) {
   const [step, setStep] = useState<"cart" | "checkout">("cart");
+  const [offerDessert, setOfferDessert] = useState(false);
   const [mode, setMode] = useState<Mode>(
     menu.settings.pickup ? "pickup" : "delivery",
   );
@@ -292,6 +297,24 @@ export function Cart({
       setBusy(false);
     }
   }
+  if (step === "checkout" && offerDessert && cart.length) {
+    const desserts = menu.products.filter(p => !p.archived && isDolce(p));
+    const dessert = desserts.find(p => p.available) ?? desserts[0];
+    const included = cart.some(line => desserts.some(p => p.id === line.productId));
+    if (dessert && !included) {
+      const full = cart.reduce((sum, line) => sum + line.quantity, 0) >= 50;
+      return (
+        <DessertOffer product={dessert} disabled={blocked || full}
+          onContinue={() => setOfferDessert(false)}
+          onAdd={() => {
+            if (blocked || full || !dessert.available) return;
+            onAddDessert(dessert.id);
+            setOfferDessert(false);
+          }}
+        />
+      );
+    }
+  }
   const total = (
     <div className="pl-total" aria-live="polite">
       <dt>{delivery && (step === "cart" || (mode === "delivery" && !zone))
@@ -438,6 +461,7 @@ export function Cart({
                   disabled={blocked}
                   onClick={() => {
                     trackCheckout("checkout_started");
+                    setOfferDessert(true);
                     if (cart.some(l=>l.mia)) trackMia("pizza_mia_checkout_started");
                     setStep("checkout");
                     setError("");

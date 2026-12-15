@@ -152,7 +152,7 @@ export async function products(d: DB, publicOnly = false, limitDough = false) {
       from products p where not $2::boolean or not p.archived
     )
     select p.id,p.name,p.description,p.price,p.image,p.ingredients,p.removable,p.archived,p.position,p.available,
-      p.slug,p.category,p.size_cm as "sizeCm",p.cheese_mode as "cheeseMode",p.diet_class as "dietClass",p.diet_verified as "dietVerified",
+      p.promo_image as "promoImage",p.is_new as "isNew",p.slug,p.category,p.size_cm as "sizeCm",p.cheese_mode as "cheeseMode",p.diet_class as "dietClass",p.diet_verified as "dietVerified",
       p.compatible as "canSwap",p.cheese_labels as "cheeseLabels",variants.portions
     from catalog p cross join lateral (
       select jsonb_object_agg(case when swap then 'vegan' else 'standard' end, parts) as portions
@@ -252,7 +252,7 @@ export async function orders(d: DB, privateData: boolean) {
   >(`select o.id,o.number,o.status,o.mode,o.channel,o.payment_status as "paymentStatus",${accepted} as "paidAt"${extra}${uber},
  case when o.status in ('ready','dispatched') then o.updated_at end as "stageEndedAt",
  case when o.channel='pos' and o.external_platform is not null then jsonb_build_object('platform',o.external_platform,'folio',o.external_folio) end as "externalPos",
- coalesce((select jsonb_agg(jsonb_build_object('id',u.id,'name',i.name,'image',i.image,'removed',i.removed,'note',i.note,'cheese',i.cheese,'cheeseSupplement',i.cheese_supplement,'status',u.status,'startedAt',u.started_at,'endsAt',u.ends_at)
+ coalesce((select jsonb_agg(jsonb_build_object('id',u.id,'productId',i.product_id,'name',i.name,'image',i.image,'removed',i.removed,'note',i.note,'cheese',i.cheese,'cheeseSupplement',i.cheese_supplement,'status',u.status,'startedAt',u.started_at,'endsAt',u.ends_at)
   || case when i.mia is null then '{}'::jsonb else jsonb_build_object(
     'mia',i.mia->'items','miaSizeCm',i.mia->'sizeCm'${miaFinance}) end order by i.id,u.ordinal) from order_items i join order_item_units u on u.item_id=i.id where i.order_id=o.id),'[]') as units
  from orders o ${joined} ${privateData ? "" : `where ${accepted} is not null and o.status in ('confirmed','preparing','baking','ready','dispatched')`} order by o.created_at ${privateData ? "desc limit 300" : "asc"}`);

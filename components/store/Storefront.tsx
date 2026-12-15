@@ -20,6 +20,8 @@ import { Live, useDoughExpiry } from "@/components/Live";
 import type { CartLine, Menu } from "@/lib/contracts";
 import dynamic from "next/dynamic";
 import { Dialog } from "./Dialog";
+import { isDolce } from "@/lib/dolci";
+import { DessertCard } from "./Dolci";
 import { ProductCard } from "./ProductCard";
 import { ProductEditor } from "./ProductEditor";
 import { CART_KEY, linePrice, money, requestJson, restoreCart } from "./utils";
@@ -132,6 +134,8 @@ export function Storefront({
   const products = menu.products
     .filter((p) => !p.archived)
     .sort((a, b) => a.position - b.position);
+  const savory = products.filter(p => !isDolce(p));
+  const desserts = products.filter(isDolce);
   const canOrder = menu.settings.open && menu.settings.directEnabled !== false;
   const selected = products.find((p) => p.id === editor?.id);
   const zones = menu.zones.filter((z) => z.enabled);
@@ -151,6 +155,7 @@ export function Storefront({
     setEditor(null);
   };
   function saveProduct(line: CartLine) {
+    if (!canOrder || (!line.mia && !products.some(p => p.id === line.productId && p.available))) return;
     if (editor?.index !== undefined) {
       const index = editor.index;
       setCart((previous) =>
@@ -297,12 +302,12 @@ export function Storefront({
           </div>
           <p>
             <Pizza size={15} />
-            Pizzas artesanales · Diámetro objetivo de 30 cm <span>·</span> Precios en MXN
+            Pizzas saladas de 30 cm <span>·</span> Precios en MXN
           </p>
         </div>
-        {products.length ? (
+        {savory.length ? (
           <div className="pl-grid">
-            {products.map((product) => (
+            {savory.map((product) => (
               <ProductCard
                 key={product.id}
                 product={product}
@@ -312,8 +317,24 @@ export function Storefront({
               />
             ))}
           </div>
-        ) : (
+        ) : !desserts.length && (
           <p className="pl-note">El menú se está preparando. Vuelve pronto.</p>
+        )}
+        {desserts.length > 0 && (
+          <section id="le-dolci" aria-labelledby="pl-dolci-title">
+            <div className="pl-menu-head">
+              <div className="pl-title-ornament">
+                <i />
+                <h2 id="pl-dolci-title">Le Dolci</h2>
+                <i />
+              </div>
+              <p>Nuestras pizzas dulces</p>
+            </div>
+            {desserts.map(product => (
+              <DessertCard key={product.id} product={product} disabled={!canOrder}
+                onAdd={() => setEditor({ id: product.id, quantity: 1 })} />
+            ))}
+          </section>
         )}
         <p className="pl-note">
           Contamos con opciones de queso vegetal. Todos nuestros productos se
@@ -407,6 +428,11 @@ export function Storefront({
           online={online}
           onClose={() => setOpenCart(false)}
           onEdit={editProduct}
+          onAddDessert={(id) => {
+            if (!canOrder || !desserts.some(p => p.id === id && p.available)) return;
+            setCart(prev => prev.some(line => line.productId === id) ? prev :
+              [...prev, { productId: id, quantity: 1, removed: [], note: "" }]);
+          }}
           onDuplicate={index=>setCart(c=>[...c,{...c[index]}])}
           onQuantity={(index,quantity)=>setCart(c=>c.map((line,i)=>i===index?{...line,quantity}:line))}
           onRemove={(index) => setCart((c) => c.filter((_, i) => i !== index))}
@@ -448,7 +474,7 @@ export function Storefront({
                 />
                 <h3>Pizza artesanal en Huayacán</h3>
                 <p>
-                  Estiramos cada pizza a mano con un diámetro objetivo de 30 cm. Cada una entra al horno cuando la pides.
+                  Estiramos la masa a mano. Las pizzas saladas miden unos 30 cm y La Nocciola, 25 cm. Cada una entra al horno cuando la pides.
                 </p>
                 <p>
                   Elige tu pizza en el menú, revisa sus ingredientes y dinos

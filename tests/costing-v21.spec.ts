@@ -10,8 +10,9 @@ test("fichas candidatas, catálogo y margen de Salmone en la administración", a
     throw Error("Usar el sandbox local.");
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/");
-  const photos = page.locator("#menu .pl-product img");
-  await expect(photos).toHaveCount(11);
+  const photos = page.locator("#menu .pl-product img, #le-dolci .pl-product img");
+  await expect(photos).toHaveCount(12);
+  await expect(page.locator("#le-dolci .pl-product img")).toHaveCount(1);
   for (const img of await photos.all()) {
     await img.scrollIntoViewIfNeeded();
     await expect

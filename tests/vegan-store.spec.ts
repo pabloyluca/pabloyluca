@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { continueWithoutDessert } from "./checkout-ui/delivery";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { AdminData, Menu } from "../lib/contracts";
@@ -65,7 +66,8 @@ test("fotografía del CMS y pedido mixto de queso desde móvil hasta cocina", as
     await change("settings.save", { open: false, pickup: true });
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.goto("/");
-    await expect(page.locator(".pl-product")).toHaveCount(11);
+    await expect(page.locator(".pl-product")).toHaveCount(12);
+    await expect(page.locator("#le-dolci .pl-product")).toHaveCount(1);
     await expect(page.getByText("VEGANA", { exact: true })).toBeVisible();
     for (const [name, width, height] of [
       ["desktop", 1440, 1000],
@@ -144,7 +146,7 @@ test("fotografía del CMS y pedido mixto de queso desde móvil hasta cocina", as
     await expect(page.locator(".pl-cart-lines li")).toHaveCount(3);
     await expect(page.locator(".pl-total dd")).toContainText("$472");
     await page.screenshot({ path: test.info().outputPath("carrito.png") });
-    await page.getByRole("button", { name: /Continuar a entrega/ }).click();
+    await continueWithoutDessert(page);
     await page.getByText(/Ver pizzas y personalizaciones/).click();
     await expect(page.locator(".pl-checkout-items img")).toHaveCount(3);
     await page.getByLabel("Nombre", { exact: true }).fill("Prueba de catálogo");

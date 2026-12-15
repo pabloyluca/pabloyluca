@@ -23,6 +23,8 @@ export type OrderStatus =
   | "cancelled"
   | "review";
 export interface Product {
+  promoImage?: string;
+  isNew?: boolean;
   slug?: string | null;
   sizeCm?: number;
   category?: string;
@@ -167,6 +169,7 @@ export interface Tracking {
   updatedAt: string;
 }
 export interface Unit {
+  productId?: string;
   mia?: import("./pizza-mia").MiaPart[];
   miaSizeCm?: number;
   miaFinance?: { version: string; basePrice: number; extraPrice: number; cost: number; partial: boolean };

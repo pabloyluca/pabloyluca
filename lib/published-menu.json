@@ -437,6 +437,35 @@
       "cheeseLabels": [],
       "standardAvailable": true,
       "veganAvailable": false
+    },
+    {
+      "id": "00000000-0000-4000-8001-000000000149",
+      "name": "La Nocciola",
+      "description": "Pizza artesanal con Nutella, avellanas tostadas y un delicado toque de azúcar glass.",
+      "price": 14900,
+      "image": "/media/catalogo-v21/la-nocciola.webp",
+      "promoImage": "/media/campanas/la-nocciola.webp",
+      "isNew": true,
+      "ingredients": [
+        "Masa artesanal",
+        "Nutella",
+        "Avellanas tostadas",
+        "Azúcar glass"
+      ],
+      "removable": [],
+      "archived": false,
+      "position": 12,
+      "available": false,
+      "slug": "la-nocciola",
+      "category": "Le Dolci",
+      "sizeCm": 25,
+      "cheeseMode": "none",
+      "dietClass": "plant",
+      "dietVerified": false,
+      "canSwap": false,
+      "cheeseLabels": [],
+      "standardAvailable": false,
+      "veganAvailable": false
     }
   ],
   "zones": [],

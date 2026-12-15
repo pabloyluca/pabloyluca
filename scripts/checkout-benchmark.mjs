@@ -38,6 +38,10 @@ try {
   await save("settings.save", { open: true, directEnabled: true, delivery: true, pickup: true });
   await save("zone.save", { id: randomUUID(), name: "Aqua", fee: 0, postcodes: ["77560"], enabled: true });
   const menu = await (await admin.get("/api/menu")).json();
+  assert.equal(menu.products.length, 12);
+  const dessert = menu.products.find(p => p.name === "La Nocciola");
+  assert.equal(dessert?.price, 14900);
+  assert.equal(dessert?.available, false);
   const order = await admin.post("/api/checkout", {
     headers: {"Idempotency-Key": randomUUID()},
     data: {

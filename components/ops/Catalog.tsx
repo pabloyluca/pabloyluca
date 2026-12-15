@@ -4,6 +4,7 @@ import {
   Archive,
   ArrowDown,
   ArrowUp,
+  ChefHat,
   Copy,
   Grid2X2,
   ImagePlus,
@@ -14,6 +15,8 @@ import {
   Search,
 } from "lucide-react";
 import type { AdminData, Product, Settings, Zone } from "@/lib/contracts";
+import { isDolce, NOCCIOLA_ALLERGENS, NOCCIOLA_ID } from "@/lib/dolci";
+import { RecipeEditor } from "./Resources";
 import {
   amount,
   Drawer,
@@ -57,6 +60,7 @@ export function Catalog({ data, mutate, busy, isAdmin }: Props & { busy: boolean
   const [tab, setTab] = useState<(typeof tabs)[number]>("Pizzas"),
     [search, setSearch] = useState(""),
     [editor, setEditor] = useState<Product | "new" | null>(null),
+    [recipe, setRecipe] = useState<Product | null>(null),
     [list, setList] = useState(false),
     [archived, setArchived] = useState(false);
   const products = data.products
@@ -190,6 +194,14 @@ export function Catalog({ data, mutate, busy, isAdmin }: Props & { busy: boolean
                     <b>{money(p.price)}</b>
                   </h3>
                   <p>{p.description}</p>
+                  {isDolce(p) && (
+                    <>
+                      <p>{p.category} · {p.sizeCm} cm{p.isNew && " · NUEVA"}</p>
+                      <button className="op-secondary" onClick={() => setRecipe(p)} aria-label={"Editar receta de " + p.name}>
+                        <ChefHat size={15} /> Editar receta
+                      </button>
+                    </>
+                  )}
                 </div>
                 <div className="op-product-actions">
                   <button
@@ -239,6 +251,9 @@ export function Catalog({ data, mutate, busy, isAdmin }: Props & { busy: boolean
             ))}
           </div>
           {!products.length && <Empty>Sin pizzas en esta selección.</Empty>}
+          {recipe && (
+            <RecipeEditor product={recipe} data={data} mutate={mutate} onClose={() => setRecipe(null)} />
+          )}
           {editor && (
             <ProductEditor
               value={editor === "new" ? null : editor}
@@ -273,18 +288,23 @@ function ProductEditor({
   onClose: () => void;
   busy: boolean;
 }) {
+  const sweet = value && isDolce(value);
   const [picture, setPicture] = useState(value?.image ?? ""),
+    [promo, setPromo] = useState(value?.promoImage ?? ""),
+    [available, setAvailable] = useState(value?.available ?? true),
     [ingredients, setIngredients] = useState(
       value?.ingredients.join(", ") ?? "",
     ),
     [removable, setRemovable] = useState<string[]>(value?.removable ?? []),
-    [uploading, setUploading] = useState(false),
+    [uploading, setUploading] = useState<"photo" | "promo" | null>(null),
     [error, setError] = useState(""),
     [archive, setArchive] = useState(false);
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (uploading) return;
+    setError("");
     const f = new FormData(e.currentTarget),
-      names = strings(ingredients);
+      names = sweet ? value.ingredients : strings(ingredients);
     if (
       await mutate("product.save", {
         ...(value ? { id: value.id } : {}),
@@ -294,53 +314,63 @@ function ProductEditor({
         ingredients: names,
         removable: removable.filter((r) => names.includes(r)),
         available: f.has("available"),
-        archived: value?.archived ?? false,
+        archived: !!value?.archived && !f.has("restore"),
         position: value?.position ?? defaultPosition,
         image: picture,
-        cheeseMode: f.get("cheeseMode"),
-        dietClass: f.get("dietClass"),
-        dietVerified: f.has("dietVerified"),
-      })
+        ...(sweet ? {
+          promoImage: promo,
+          isNew: f.has("isNew"),
+          confirmStock: f.has("confirmStock"),
+        } : {
+          cheeseMode: f.get("cheeseMode"),
+          dietClass: f.get("dietClass"),
+          dietVerified: f.has("dietVerified"),
+        }),
+      }, setError)
     )
       onClose();
-    else setError("No se pudo guardar. Revisa los campos y la conexión.");
+  }
+  function imageControl(kind: "photo" | "promo") {
+    const campaign = kind === "promo";
+    const src = campaign ? promo : picture;
+    return (
+      <div className="op-photo-edit">
+        {src ? (
+          <img src={src} alt={campaign ? "Imagen promocional" : "Foto del producto"}
+            style={campaign ? { objectFit: "contain", paddingBottom: 36 } : undefined} />
+        ) : <Pizza size={48} />}
+        <label>
+          <ImagePlus size={15} />
+          {uploading === kind ? "Subiendo…" : campaign ? "Cambiar promoción" : "Cambiar foto"}
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            disabled={!!uploading}
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              if (!file) return;
+              setUploading(kind);
+              setError("");
+              try {
+                const url = await upload(file, "product");
+                if (campaign) setPromo(url);
+                else setPicture(url);
+              } catch (err) {
+                setError(err instanceof Error ? err.message : "No se pudo subir la imagen.");
+              } finally {
+                setUploading(null);
+              }
+            }}
+          />
+        </label>
+      </div>
+    );
   }
   return (
     <Drawer title={value ? "Editar pizza" : "Nueva pizza"} onClose={onClose}>
       <form className="op-form" onSubmit={save}>
         <div className="op-editor-top">
-          <div className="op-photo-edit">
-            {picture ? (
-              <img src={picture} alt="Foto del producto" />
-            ) : (
-              <Pizza size={48} />
-            )}
-            <label>
-              <ImagePlus size={15} /> {uploading ? "Subiendo…" : "Cambiar foto"}
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                disabled={uploading}
-                onChange={async (e) => {
-                  const file = e.target.files?.[0];
-                  if (!file) return;
-                  setUploading(true);
-                  setError("");
-                  try {
-                    setPicture(await upload(file, "product"));
-                  } catch (err) {
-                    setError(
-                      err instanceof Error
-                        ? err.message
-                        : "No se pudo subir la foto.",
-                    );
-                  } finally {
-                    setUploading(false);
-                  }
-                }}
-              />
-            </label>
-          </div>
+          {imageControl("photo")}
           <div>
             <Field label="Nombre de la pizza">
               <input
@@ -370,68 +400,96 @@ function ProductEditor({
             defaultValue={value?.description}
           />
         </Field>
-        <Field label="Ingredientes (separados por comas)">
-          <textarea
-            rows={3}
-            value={ingredients}
-            onChange={(e) => setIngredients(e.target.value)}
-          />
-        </Field>
-        <Field label="Modificador de queso">
-          <select name="cheeseMode" defaultValue={value?.cheeseMode ?? "none"}>
-            <option value="none">No compatible</option>
-            <option value="swap">Sustituir mozzarella de la receta</option>
-            <option value="native">Queso vegano incluido de origen</option>
-          </select>
-        </Field>
-        <Field label="Clasificación alimentaria">
-          <select name="dietClass" defaultValue={value?.dietClass ?? "plant"}>
-            <option value="plant">Con queso vegetal</option>
-            <option value="option">Opción vegana al sustituir</option>
-            <option value="vegan">Vegana de origen</option>
-          </select>
-        </Field>
-        <label className="op-check">
-          <input
-            type="checkbox"
-            name="dietVerified"
-            defaultChecked={value?.dietVerified}
-          />
-          Ingredientes y fichas validados para la etiqueta alimentaria
-        </label>
-        <fieldset className="op-checkgroup">
-          <legend>El cliente puede quitar</legend>
-          {strings(ingredients).length ? (
-            strings(ingredients).map((i) => (
-              <label key={i}>
-                <input
-                  type="checkbox"
-                  checked={removable.includes(i)}
-                  onChange={(e) =>
-                    setRemovable(
-                      e.target.checked
-                        ? [...removable, i]
-                        : removable.filter((x) => x !== i),
-                    )
-                  }
-                />{" "}
-                {i}
-              </label>
-            ))
+        {sweet ? (
+          <fieldset className="op-checkgroup">
+            <legend>{value.category} · {value.sizeCm} cm</legend>
+            {imageControl("promo")}
+            <small>Si cambias el precio, revisa también el de la imagen promocional.</small>
+            <label>
+              <input type="checkbox" name="isNew" defaultChecked={value.isNew} />
+              Mostrar indicador NUEVA
+            </label>
+            {value.id === NOCCIOLA_ID && <small>{NOCCIOLA_ALLERGENS}</small>}
+          </fieldset>
+        ) : (
+          <>
+            <Field label="Ingredientes (separados por comas)">
+              <textarea
+                rows={3}
+                value={ingredients}
+                onChange={(e) => setIngredients(e.target.value)}
+              />
+            </Field>
+            <Field label="Modificador de queso">
+              <select name="cheeseMode" defaultValue={value?.cheeseMode ?? "none"}>
+                <option value="none">No compatible</option>
+                <option value="swap">Sustituir mozzarella de la receta</option>
+                <option value="native">Queso vegano incluido de origen</option>
+              </select>
+            </Field>
+            <Field label="Clasificación alimentaria">
+              <select name="dietClass" defaultValue={value?.dietClass ?? "plant"}>
+                <option value="plant">Con queso vegetal</option>
+                <option value="option">Opción vegana al sustituir</option>
+                <option value="vegan">Vegana de origen</option>
+              </select>
+            </Field>
+            <label className="op-check">
+              <input
+                type="checkbox"
+                name="dietVerified"
+                defaultChecked={value?.dietVerified}
+              />
+              Ingredientes y fichas validados para la etiqueta alimentaria
+            </label>
+            <fieldset className="op-checkgroup">
+              <legend>El cliente puede quitar</legend>
+              {strings(ingredients).length ? (
+                strings(ingredients).map((i) => (
+                  <label key={i}>
+                    <input
+                      type="checkbox"
+                      checked={removable.includes(i)}
+                      onChange={(e) =>
+                        setRemovable(
+                          e.target.checked
+                            ? [...removable, i]
+                            : removable.filter((x) => x !== i),
+                        )
+                      }
+                    />{" "}
+                    {i}
+                  </label>
+                ))
+              ) : (
+                <small>
+                  Escribe los ingredientes para elegir cuáles son removibles.
+                </small>
+              )}
+            </fieldset>
+          </>
+        )}
+        {sweet && value.archived ? (
+          <label className="op-check">
+            <input type="checkbox" name="restore" />
+            Restaurar en el menú como agotada
+          </label>
+        ) : (
+          <label className="op-check">
+            <input type="checkbox" name="available" checked={available} onChange={e => setAvailable(e.target.checked)} />
+            Disponible en la tienda
+          </label>
+        )}
+        {sweet && !value.archived && !value.available && (
+          available ? (
+            <label className="op-check">
+              <input type="checkbox" name="confirmStock" required />
+              Confirmo las existencias, la receta y las etiquetas de los insumos. Autorizo la venta.
+            </label>
           ) : (
-            <small>
-              Escribe los ingredientes para elegir cuáles son removibles.
-            </small>
-          )}
-        </fieldset>
-        <label className="op-check">
-          <input
-            type="checkbox"
-            name="available"
-            defaultChecked={value?.available ?? true}
-          />{" "}
-          Disponible en la tienda
-        </label>
+            <small>Seguirá agotada hasta que habilites la venta y confirmes las existencias.</small>
+          )
+        )}
         {error && (
           <p role="alert" className="op-error">
             {error}
@@ -441,7 +499,7 @@ function ProductEditor({
           <button type="button" className="op-secondary" onClick={onClose}>
             Cancelar
           </button>
-          <Save busy={busy || uploading} />
+          <Save busy={busy || !!uploading} />
         </div>
       </form>
       {value && !value.archived && (

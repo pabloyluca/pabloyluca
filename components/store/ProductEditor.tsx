@@ -2,6 +2,7 @@
 import { Minus, Plus, ShoppingBag } from "lucide-react";
 import { useState } from "react";
 import type { CartLine, Product } from "@/lib/contracts";
+import { canCustomizePizza, NOCCIOLA_ALLERGENS, NOCCIOLA_ID } from "@/lib/dolci";
 import { Dialog } from "./Dialog";
 import { money } from "./utils";
 
@@ -73,8 +74,9 @@ export function ProductEditor({
   const [note, setNote] = useState(initial.note);
   const line: CartLine = { productId: product.id, ...(vegan ? { cheese: "vegan" } : {}), removed, note: note.trim(), quantity };
   const issue = stockIssue?.(line);
+  const customize = canCustomizePizza(product);
   return (
-    <Dialog title="Personaliza tu pizza" onClose={onClose}>
+    <Dialog title={customize ? "Personaliza tu pizza" : "Tu postre"} onClose={onClose}>
       <div className="pl-dialog-body">
         <div className="pl-edit-product">
           <img src={product.image} alt={product.name} />
@@ -82,9 +84,10 @@ export function ProductEditor({
             <h3>{product.name}</h3>
             <strong>{money(unitPrice)}</strong>
             <p>{product.description}</p>
+            {product.id === NOCCIOLA_ID && <small>{NOCCIOLA_ALLERGENS}</small>}
           </div>
         </div>
-        {product.canSwap && (
+        {customize && product.canSwap && (
           <fieldset className="pl-checks pl-cheese">
             <legend>Elige tu queso</legend>
             <label>
@@ -122,7 +125,7 @@ export function ProductEditor({
             )}
           </fieldset>
         )}
-        {product.removable.length > 0 && (
+        {customize && product.removable.length > 0 && (
           <fieldset className="pl-checks">
             <legend>Quitar ingredientes</legend>
             {product.removable
