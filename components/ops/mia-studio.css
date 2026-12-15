@@ -44,7 +44,7 @@
 .mia-studio .ms-wide { grid-column: 1 / -1; }
 .mia-studio .ms-switch { display: flex; align-items: center; gap: 7px; cursor: pointer; font-weight: 600; }
 .mia-studio .ms-switch input { margin: 0; }
-.mia-studio .ms-prices { grid-template-columns: repeat(3,minmax(0,1fr)) minmax(0,2fr); align-items: center; }
+.mia-studio .ms-prices { grid-template-columns: repeat(2,minmax(0,1fr)) minmax(0,2fr); align-items: center; }
 .mia-studio .ms-prices p { margin-top: 5px; }
 .mia-studio .ms-intro { margin: 22px 0 14px; }
 .mia-studio .ms-intro p { margin-top: 6px; }
@@ -81,7 +81,7 @@
 .mia-studio .ms-metrics b { display: block; font: bold 30px/1.1 Georgia,serif; }
 @container (max-width: 970px) {
   .mia-studio .ms-items { grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .mia-studio .ms-prices { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .mia-studio .ms-prices { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .mia-studio .ms-prices > div { grid-column: 1/-1; }
 }
 @container (max-width: 800px) {

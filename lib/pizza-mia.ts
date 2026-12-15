@@ -33,7 +33,6 @@ export type MiaConfig = {
   basePrice: number;
   halves: boolean;
   names: boolean;
-  maxToppings: number;
   minMargin: number;
   allowUndercut: boolean;
   baseImage: string;
@@ -108,8 +107,6 @@ export function miaIssue(menu: MiaMenu, selection: MiaSelection): string {
     const here = selection.toppings.filter(t => t.side === "whole" || t.side === side);
     const keys = new Set(here.map(t => t.key));
     if (keys.size !== here.length) return "Ingrediente repetido en la misma mitad.";
-    if (here.reduce((sum, t) => sum + (t.key === "vegan" ? 0 : t.quantity), 0) > menu.maxToppings)
-      return "Elige hasta " + menu.maxToppings + " porciones por lado.";
     for (const option of menu.ingredients) {
       if (!keys.has(option.key)) continue;
       const conflict = option.incompatible.find(k => keys.has(k));

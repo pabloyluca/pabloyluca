@@ -66,7 +66,26 @@ test("PIZZA MIA · bandera, cocina y contratos estrictos de Studio y compra", as
   await assert.rejects(buy(line(topping("vegan", "left"))), /completa/);
   await assert.rejects(buy(line(topping("vegan"), topping("fresca"))), /no se pueden combinar/);
   await assert.rejects(buy(line(topping("olive", "left"), topping("olive"))), /repetido/);
-  await assert.rejects(buy(line(topping("olive", "whole", 2), topping("pepperoni", "whole", 2), topping("funghi", "whole", 2))), /por lado/);
+  await assert.rejects(buy(line(topping("serrano", "whole", 2))), /cantidad de Jamón serrano/);
+});
+
+test("PIZZA MIA · admite todos los extras compatibles en pizza completa y por mitad con la configuración anterior", async () => {
+  const legacy = { ...defaultMiaConfig(true), maxToppings: 5 };
+  await config(legacy);
+  assert.equal("maxToppings" in miaConfigSchema.parse(legacy), false);
+  const menu = (await getMenu()).mia!;
+  assert.equal("maxToppings" in menu, false);
+  const keys = ["pepperoni", "funghi", "olive", "serrano", "salmon", "tonno", "fresca", "arugula"];
+  for (const side of ["whole", "left", "right"] as const) {
+    const pizza = line(...keys.map(key => topping(key, side, key === "pepperoni" ? 2 : 1)));
+    const order = await buy(pizza);
+    assert.equal(order.total, 15000 + 9 * (side === "whole" ? 1700 : 900));
+    const recipe = await snapshot(order.id);
+    assert.deepEqual(recipe.selection.toppings, pizza.mia!.toppings);
+    assert.equal(recipe.items.find(i => i.name === "Arúgula")?.quantity, side === "whole" ? 15 : 7.5);
+    await expireAll();
+  }
+  await config({});
 });
 
 test("PIZZA MIA · dos mitades y tradicional, reserva renovable, pago repetido y receta inmutable", async () => {

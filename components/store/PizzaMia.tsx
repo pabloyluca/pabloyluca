@@ -495,10 +495,7 @@ export function PizzaMia({
                   </button>
                 ))}
             {!chosen.length && (
-              <span>
-                Elige hasta {menu.maxToppings} extras
-                {menu.halves ? " por lado" : ""}.
-              </span>
+              <span>Toca un ingrediente para agregarlo o quitarlo.</span>
             )}
             {chosen.map((t) => (
               <button

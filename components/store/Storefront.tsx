@@ -67,10 +67,15 @@ export function Storefront({
     const version = ++loadingVersion.current;
     requestJson<Menu>("/api/menu")
       .then((data) => {
-        if (version === loadingVersion.current) {
-          setMenu(data);
-          setSyncError(false);
+        if (version !== loadingVersion.current) return;
+        // Una descarga interrumpida no debe borrar el menú ni la pizza en edición.
+        if (typeof data?.settings?.open !== "boolean" || !Array.isArray(data.products) ||
+            !Array.isArray(data.zones) || !Array.isArray(data.promotions)) {
+          setSyncError(true);
+          return;
         }
+        setMenu(data);
+        setSyncError(false);
       })
       .catch(() => {
         if (version === loadingVersion.current) setSyncError(true);

@@ -134,8 +134,6 @@ export function PizzaMiaStudio({ studio, mutate }: Props) {
         </div>
         <div className="op-panel ms-prices">
           <NumberField currency label="Base (MXN)" min={0.01} value={config.basePrice} onEdit={basePrice => patch({ basePrice })} />
-          <NumberField label="Porciones por lado" min={1} max={8} step={1} value={config.maxToppings}
-            onEdit={maxToppings => patch({ maxToppings })} />
           <NumberField label="Margen mínimo (%)" max={100} value={config.minMargin}
             onEdit={minMargin => patch({ minMargin })} />
           <div>

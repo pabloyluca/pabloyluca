@@ -32,6 +32,14 @@ const pepperoni = Math.max(menu.mia.basePrice + option("pepperoni").price,
   menu.products.find(p => p.name === "Pepperoni").price);
 const premium = Math.max(menu.mia.basePrice + option("serrano").price + option("fresca").price + option("arugula").price,
   menu.products.find(p => p.name.toLowerCase() === "serrano").price);
+// Ocho porciones completas, sin sustituir la mozzarella. Aplicar sólo los pisos compatibles.
+const eight = ["pepperoni", "funghi", "olive", "serrano", "fresca", "salmon", "tonno", "arugula"];
+const eightPrice = Math.max(
+  eight.reduce((sum, key) => sum + option(key).price, menu.mia.basePrice),
+  ...menu.mia.floors
+    .filter(f => Object.entries(f.halves).every(([key, count]) => eight.includes(key) && count <= 2))
+    .map(f => f.price),
+);
 const safari = !!process.env.MIA_WEBKIT;
 const browser = safari
   ? await webkit.launch(
@@ -122,7 +130,54 @@ try {
     await click(/^Champiñones ·/);
     await click(/^Aceitunas ·/);
     await snap("multiple");
-    await click("Empezar de nuevo");
+    await click("Premium");
+    await click(/^Jamón serrano ·/);
+    await click(/^Mozzarella fresca ·/);
+    const selectedExtras = page.locator('.mia-summary button[aria-label^="Quitar "]');
+    await expect(selectedExtras).toHaveCount(5);
+    await click(/^Salmón ahumado ·/);
+    await expect(selectedExtras).toHaveCount(6);
+    await click(/^Atún ·/);
+    await expect(selectedExtras).toHaveCount(7);
+    await click("Frescos");
+    await click(/^Arúgula ·/);
+    await expect(selectedExtras).toHaveCount(8);
+    await expect(selectedExtras).toHaveText(eight.map(key => option(key).name));
+    await expect(page.locator(".mia-total")).toContainText(cents(eightPrice));
+    await expect.poll(() => page.locator(".mia-piece img").evaluateAll(
+      images => images.length > 13 && images.every(i => i.complete && i.naturalWidth > 0)
+    )).toBe(true);
+    await page.evaluate(() => scrollTo(0, 0));
+    await snap("ocho-extras", 700);
+    if (width === 1440) {
+      // Una actualización interrumpida debe conservar la selección y el último menú válido.
+      await page.route("**/api/menu", route => route.fulfill({
+        status: 200, contentType: "application/json", body: '{"settings":',
+      }), { times: 1 });
+      await page.evaluate(() => window.dispatchEvent(new Event("pl:change")));
+      const retry = page.getByRole("button", { name: "Reintentar", exact: true });
+      await expect(retry).toBeVisible();
+      await retry.click();
+      await expect(retry).toBeHidden();
+      await expect(selectedExtras).toHaveCount(8);
+    }
+    await click("Agregar al carrito");
+    await expect(page.locator(".pl-cart-lines")).toContainText(eight.map(key => option(key).name).join(", "));
+    await expect(page.locator(".pl-total dd")).toContainText(cents(eightPrice));
+    await click("Editar PIZZA MIA");
+    await expect(selectedExtras).toHaveCount(8);
+    await click("Frescos");
+    await click(/^Arúgula ·/);
+    await expect(selectedExtras).toHaveCount(7);
+    await click(/^Arúgula ·/);
+    await expect(selectedExtras).toHaveCount(8);
+    await click("Guardar cambios");
+    await expect(page.locator(".pl-total dd")).toContainText(cents(eightPrice));
+    await click("Eliminar PIZZA MIA");
+    await expect(page.getByText("Tu carrito está vacío")).toBeVisible();
+    await click("Cerrar");
+    await expect(selectedExtras).toHaveCount(0);
+    await page.evaluate(() => scrollTo(0, 0));
     await click("Premium");
     await click(/^Jamón serrano ·/);
     await click(/^Mozzarella fresca ·/);

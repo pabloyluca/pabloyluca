@@ -40,7 +40,9 @@ const asset = z.string().max(1800).refine(value => {
 export const miaConfigSchema = z.object({
   enabled: z.boolean(), hero: z.boolean(), title: clean(32), subtitle: clean(100), cta: clean(36),
   baseImage: asset, basePrice: price.positive(), halves: z.boolean(), names: z.boolean(),
-  maxToppings: z.number().int().min(1).max(8), minMargin: z.number().min(0).max(100),
+  // Las configuraciones anteriores de Studio aún pueden incluir este campo.
+  maxToppings: z.number().int().min(1).max(8).optional(),
+  minMargin: z.number().min(0).max(100),
   allowUndercut: z.boolean(),
   ingredients: z.array(z.object({
     key: keySchema, enabled: z.boolean(), price, halfPrice: price,
@@ -49,7 +51,7 @@ export const miaConfigSchema = z.object({
     asset, incompatible: z.array(keySchema).max(keys.length - 1),
   }).strict().refine(i => !i.incompatible.includes(i.key) && (i.key !== "vegan" || i.maxQuantity === 1)))
     .length(keys.length).refine(items => new Set(items.map(i => i.key)).size === keys.length),
-}).strict();
+}).strict().transform(({ maxToppings: _legacyLimit, ...config }) => config);
 export const miaSelectionSchema = z.object({
   name: z.string().max(32).transform(miaName).default(""),
   toppings: z.array(z.object({
@@ -83,7 +85,7 @@ export function defaultMiaConfig(enabled = false): MiaConfig {
   return {
     enabled, hero: true, title: "PIZZA MIA!", subtitle: "Tu imaginación. Nuestra masa artesanal.",
     cta: "Agregar al carrito", baseImage: "/media/mia/base.webp",
-    basePrice, halves: true, names: true, maxToppings: 5,
+    basePrice, halves: true, names: true,
     minMargin: 0, allowUndercut: false,
     ingredients: keys.map(key => {
       const [, grams] = initial[key];
@@ -121,10 +123,10 @@ type MiaContext = {
 
 function project(config: MiaConfig, catalog: Product[], inventory?: Resource[]): MiaMenu {
   const base = catalog.find(p => p.id === productId(1));
-  const { hero, title, subtitle, cta, baseImage, basePrice, names, halves, maxToppings } = config;
+  const { hero, title, subtitle, cta, baseImage, basePrice, names, halves } = config;
   const vegan = config.ingredients.find(i => i.key === "vegan" && i.enabled);
   return {
-    hero, title, subtitle, cta, baseImage, basePrice, names, halves, maxToppings,
+    hero, title, subtitle, cta, baseImage, basePrice, names, halves,
     productId: productId(1), sizeCm: base?.sizeCm ?? 25,
     available: !!base && !base.archived && base.available && base.standardAvailable !== false,
     veganAvailable: !!vegan && !!base?.veganAvailable && !!base.canSwap &&
