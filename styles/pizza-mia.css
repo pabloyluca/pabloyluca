@@ -1,0 +1,1081 @@
+/* PL-PIZZAMIA-001 · Se carga junto a la tienda. El hero anterior conserva sus estilos. */
+.pl-mia-on .pl-nav {
+  width: min(91%, 1260px);
+  gap: 32px;
+}
+.pl-mia-on .pl-nav nav {
+  margin-right: auto;
+  gap: 28px;
+}
+.pl-mia-on .pl-nav nav a.active {
+  color: var(--tomato);
+}
+.pl-mia-on .pl-nav nav a.active:after {
+  background: currentColor;
+}
+.pl-mia-on .pl-nav .pl-badge {
+  background: none;
+  border: 0;
+  padding: 0;
+}
+/* Mantener el pulso de cocina en el compositor sin repintar la sombra. */
+.pl-mia-on .pl-badge.open i {
+  position: relative;
+  animation: none;
+  box-shadow: none;
+}
+.pl-mia-on .pl-badge.open i::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  background: #70aa57;
+  opacity: 0.2;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pl-mia-on .pl-badge.open i::before {
+    animation: mia-pulse 2.6s ease infinite;
+  }
+}
+@keyframes mia-pulse {
+  50% {
+    transform: scale(1.22);
+    opacity: 0.07;
+  }
+}
+.pl-mia-on .pl-nav .pl-badge small {
+  display: none;
+}
+.mia {
+  position: relative;
+  background: radial-gradient(60% 60% at 29% 50%, #fffbf1, #f8efde);
+  border-bottom: 1px solid #decfb4;
+  color: var(--forest);
+  isolation: isolate;
+}
+.mia:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url("/pattern.svg") repeat;
+  background-size: 520px;
+  opacity: 0.046;
+  pointer-events: none;
+  z-index: -1;
+}
+.mia-inner {
+  width: min(92%, 1260px);
+  margin: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 5%;
+  padding: clamp(27px, 4.6vh, 66px) 0 clamp(38px, 5vh, 74px);
+}
+.mia-scene {
+  text-align: center;
+  min-width: 0;
+  align-self: center;
+}
+#mia-title {
+  font:
+    900 clamp(52px, min(6.35vw, 9.6vh), 104px)/0.98 Georgia,
+    "Times New Roman",
+    serif;
+  margin: 0;
+  letter-spacing: -0.044em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+#mia-title em {
+  color: var(--tomato);
+  position: relative;
+  white-space: nowrap;
+}
+#mia-title em:after {
+  content: "";
+  position: absolute;
+  left: 6%;
+  width: 88%;
+  height: 7%;
+  bottom: 1%;
+  border-top: 0.052em solid #dca439;
+  transform: rotate(-3deg);
+  border-radius: 50%;
+}
+.mia-scene > p {
+  font:
+    italic clamp(18px, 1.64vw, 26px)/1.25 Georgia,
+    serif;
+  margin: 10px 0 22px;
+  overflow-wrap: anywhere;
+}
+.mia-board {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.mia-pizza {
+  position: relative;
+  isolation: isolate;
+  aspect-ratio: 1;
+  width: min(88%, 58vh, 575px);
+  user-select: none;
+  pointer-events: none;
+}
+.mia-scene .mia-pizza {
+  contain: layout style;
+}
+.mia-pizza:before {
+  content: "";
+  position: absolute;
+  inset: 6% 5% 4%;
+  border-radius: 50%;
+  box-shadow:
+    0 1.6vw 2.2vw #64340b47,
+    0 0.9vw 1.1vw #39140054;
+  background: #6a331a;
+}
+.mia-pizza img {
+  display: block;
+  object-fit: contain;
+  height: 100%;
+  width: 100%;
+  border-radius: 0;
+}
+.mia-layer,
+.mia-piece {
+  position: absolute;
+  aspect-ratio: 1;
+}
+.mia-layer {
+  inset: 0;
+}
+.mia-piece img {
+  filter: drop-shadow(1px 2px 1.7px #4a190268);
+  animation: mia-drop 0.33s cubic-bezier(0.2, 0.82, 0.36, 1.19) backwards;
+}
+.mia-piece.mia-exit img {
+  animation: mia-out 0.18s ease-in forwards;
+}
+.mia-pizza > i {
+  position: absolute;
+  top: 3%;
+  height: 94%;
+  left: 50%;
+  border-left: 2px dashed #fffeee;
+  filter: drop-shadow(0 1px 2px #522e1b);
+  z-index: 10;
+}
+.mia-pizza:not([data-side="whole"]):after {
+  content: "";
+  position: absolute;
+  inset: 3%;
+  background: linear-gradient(to right, #35160844 50%, transparent 50%);
+  border-radius: 50%;
+  z-index: 10;
+}
+.mia-pizza[data-side="left"]:after {
+  transform: rotate(180deg);
+}
+@keyframes mia-drop {
+  0% {
+    opacity: 0;
+    scale: 1.22;
+    translate: 0 -9px;
+  }
+  80% {
+    scale: 0.96;
+  }
+  100% {
+    scale: 1;
+    opacity: 1;
+  }
+}
+@keyframes mia-out {
+  to {
+    scale: 0.72;
+    opacity: 0;
+  }
+}
+.mia-tools {
+  position: absolute;
+  right: 0;
+  top: 5%;
+  display: grid;
+  gap: 10px;
+}
+.mia-tools button,
+.mia-tools button:disabled {
+  background: #fffaf0;
+  border: 1px solid #ded0b7;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  box-shadow: 0 3px 6px #6842110b;
+}
+.mia-tools button:disabled {
+  opacity: 0.5;
+}
+.mia-tools svg {
+  height: 18px;
+}
+.mia-tools button:is(:hover, :focus-visible):enabled {
+  color: var(--tomato);
+  border-color: var(--tomato);
+}
+.mia-caption {
+  margin: 21px 0 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: center;
+  font-size: 14px;
+  color: #625745;
+}
+.mia-caption b {
+  color: var(--forest);
+  font: bold italic 19px Georgia;
+  overflow-wrap: anywhere;
+}
+.mia-caption span:before {
+  content: "";
+  width: 4px;
+  height: 4px;
+  display: inline-block;
+  background: #c7943a;
+  border-radius: 50%;
+  margin: 0 12px 3px 0;
+}
+.mia-panel {
+  contain: layout style;
+  background: #fffcf4;
+  border: 1px solid #ded1b9;
+  border-radius: 30px;
+  box-shadow: 0 12px 30px #6a481011;
+  min-width: 0;
+  padding: 30px clamp(20px, 2.3vw, 44px) 24px;
+}
+.mia-intro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 23px;
+}
+.mia-intro h2,
+.mia-photos h2 {
+  margin: 0;
+  font:
+    bold clamp(30px, 2.65vw, 43px)/1.12 Georgia,
+    serif;
+  letter-spacing: -0.035em;
+}
+.mia-intro p {
+  margin: 6px 0 0;
+  color: #696553;
+  font-size: 15px;
+}
+.mia-intro img {
+  mix-blend-mode: multiply;
+  object-fit: contain;
+  transform: rotate(3deg);
+}
+.mia-sides {
+  display: flex;
+  background: #f5eedf;
+  border: 1px solid #e9ddc5;
+  border-radius: 30px;
+  padding: 4px;
+}
+.mia-sides button,
+.mia-tabs button,
+.mia-tools button,
+.mia-option button,
+.mia-buy button,
+.mia-summary button,
+.mia-favorite,
+.mia-photos button,
+.mia-share a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: none;
+  background: none;
+  font-size: 14px;
+  font-weight: 650;
+}
+.mia-tools button {
+  border: 1px solid #ded0b7;
+  background: #fffaf0;
+}
+.mia-sides button {
+  border-radius: 26px;
+  padding: 11px 0;
+  flex: 1;
+}
+.mia-sides button[aria-pressed="true"],
+.mia-buy .mia-add {
+  color: #fffbf1;
+  background: #153d28;
+}
+.mia-sides i {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  background: currentColor;
+  box-shadow: inset 0 0 0 1.5px #153d28;
+}
+.mia-sides i:not([data-fill="whole"]) {
+  background: linear-gradient(to right, currentColor 50%, transparent 50%);
+  box-shadow: none;
+}
+.mia-sides i[data-fill="right"] {
+  transform: rotate(180deg);
+}
+.mia-sides button[aria-pressed="false"] i[data-fill="whole"] {
+  box-shadow: inset 0 0 0 1.5px #f5eedf;
+}
+.mia-tabs {
+  display: flex;
+  justify-content: space-between;
+  border-bottom: 1px solid #ded3c2;
+  margin: 14px 0 18px;
+}
+.mia-tabs button {
+  padding: 11px 3px 12px;
+  position: relative;
+  color: #666451;
+}
+.mia-tabs button[aria-pressed="true"] {
+  color: #a33124;
+}
+.mia-tabs button[aria-pressed="true"]:after {
+  content: "";
+  height: 3px;
+  background: currentColor;
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  right: 0;
+}
+.mia-tabs i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #d69b34;
+  position: absolute;
+  right: -5px;
+  top: 9px;
+}
+.mia-options {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 11px;
+}
+.mia-option {
+  position: relative;
+  contain: layout style;
+}
+.mia-option button > * {
+  pointer-events: none;
+}
+.mia-option > button:first-child {
+  touch-action: manipulation;
+  flex-direction: column;
+  background: #fbf5e8;
+  border: 1px solid #e6dac4;
+  width: 100%;
+  min-height: 154px;
+  height: 100%;
+  position: relative;
+  border-radius: 17px;
+  padding: 14px 3px 12px;
+  gap: 3px;
+  line-height: 1.2;
+  transition:
+    background-color 0.19s,
+    border-color 0.19s;
+}
+.mia-option > button:first-child:disabled {
+  opacity: 0.7;
+}
+.mia-option > button:first-child:enabled:hover {
+  border-color: #af9264;
+  background: #fff7e4;
+}
+.mia-option[data-selected="true"] > button:first-child {
+  background: #f1f3e2;
+  border-color: #2a5632;
+  box-shadow: inset 0 0 0 0.5px #2a5632;
+}
+.mia-option img {
+  height: 77px;
+  max-width: 76%;
+  object-fit: contain;
+  filter: drop-shadow(1px 4px 3px #44261238);
+  margin-bottom: 9px;
+  transition: transform 0.22s;
+}
+.mia-option button:enabled:active img {
+  transform: scale(0.9);
+}
+.mia-option i {
+  width: 23px;
+  height: 23px;
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  display: grid;
+  place-items: center;
+  background: #fffdf6;
+  border-radius: 50%;
+  border: 1px solid #dcd4bc;
+}
+.mia-option[data-selected="true"] i {
+  background: #17452c;
+  color: white;
+  border-color: #17452c;
+}
+.mia-option i svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.6;
+}
+.mia-option b {
+  letter-spacing: -0.025em;
+}
+.mia-option span {
+  font-weight: 600;
+  font-size: 13px;
+  color: #994132;
+}
+.mia-option .mia-more {
+  position: absolute;
+  top: 5px;
+  left: 4px;
+  border-radius: 10px;
+  color: #fff;
+  background: #153d28;
+  font-size: 12px;
+  gap: 1px;
+  padding: 7px;
+}
+.mia-summary {
+  margin: 12px 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  color: #706550;
+  min-height: 29px;
+}
+.mia-summary button {
+  font-size: 12px;
+  gap: 3px;
+  background: #f3ecdc;
+  border-radius: 13px;
+  padding: 6px 8px;
+  color: var(--forest);
+}
+.mia-name {
+  display: flex;
+  align-items: center;
+  padding: 0 15px;
+  gap: 10px;
+  border: 1px solid #ded5c3;
+  border-radius: 12px;
+  background: #fffef9;
+  color: #6a624f;
+}
+.mia-name input {
+  background: none;
+  border: none;
+  padding: 12px 0;
+  color: var(--forest);
+  width: 100%;
+  font: inherit;
+  font-size: 16px;
+}
+.mia-name input::placeholder {
+  font-size: 14px;
+  color: #746f63;
+}
+.mia-name:focus-within {
+  border-color: #bd771b;
+}
+.mia-name small {
+  font-size: 11px;
+  white-space: nowrap;
+}
+.mia-panel .mia-favorite {
+  font-size: 13px;
+  color: var(--tomato);
+  padding: 12px 0 0;
+}
+.mia-friends,
+.mia-to-name {
+  display: none;
+}
+.mia-bottom {
+  text-align: center;
+}
+.mia-bottom small {
+  color: var(--tomato);
+  margin-top: 8px;
+  display: block;
+}
+.mia-buy {
+  border-top: 1px solid #e6dac4;
+  margin-top: 22px;
+  padding-top: 20px;
+}
+.mia-buy > div:not(.mia-bottom) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+.mia-total span {
+  display: block;
+  font-size: 11px;
+  color: #716650;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.mia-total strong {
+  font: bold 36px/1.14 Georgia;
+  letter-spacing: -0.06em;
+}
+.mia-buy button.mia-add {
+  font-size: 16px;
+  font-weight: bold;
+  text-wrap: balance;
+  padding: 17px 16px;
+  border-radius: 40px;
+  flex: 1;
+  max-width: 315px;
+  transition:
+    background 0.2s,
+    transform 0.2s;
+}
+.mia-add:hover:enabled {
+  background: #245536;
+  transform: translateY(-1px);
+}
+.mia-buy button:disabled {
+  opacity: 0.64;
+}
+.mia-buy .mia-bottom a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 14px;
+  text-underline-offset: 4px;
+  margin-top: 17px;
+  font-weight: 650;
+}
+.mia-buy > small {
+  display: block;
+  color: #963527;
+  margin-bottom: 10px;
+  font-size: 13px;
+}
+.mia-buy > small button {
+  display: inline;
+  text-decoration: underline;
+}
+.mia-photos {
+  margin-block: 42px;
+  text-align: center;
+  color: var(--forest);
+}
+.mia-photos div {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2%;
+  margin: 24px 0;
+}
+.mia-photos img {
+  width: 100%;
+  height: auto;
+  border-radius: 15px;
+}
+.mia-photos button {
+  margin: auto;
+  font-weight: 600;
+}
+.pl-cart-lines .mia-mini {
+  width: 65px;
+}
+.mia-mini:before {
+  box-shadow: 0 3px 6px #33100244;
+}
+.mia-mini .mia-piece img {
+  animation: none;
+  filter: none;
+}
+.pl-cart-lines .mia-quantity {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 13px;
+  margin-block: 5px;
+  flex-wrap: wrap;
+}
+.mia-quantity button {
+  background: #f4eddc;
+  border: none;
+  border-radius: 9px;
+  min-width: 30px;
+  height: 31px;
+}
+.mia-quantity button:disabled {
+  opacity: 0.45;
+}
+.pl-cart-lines h3 {
+  overflow-wrap: anywhere;
+}
+.mia-share {
+  text-align: center;
+  display: grid;
+  gap: 9px;
+  font-size: 14px;
+}
+.mia-share img {
+  width: min(100%, 36svh);
+  height: auto;
+  margin: auto;
+  border-radius: 16px;
+}
+.mia-share p {
+  margin: 6px auto;
+  color: #685941;
+}
+.mia-share a {
+  padding: 8px;
+}
+.mia-share small {
+  color: #843828;
+}
+@media (max-width: 1030px) {
+  .pl-mia-on .pl-nav {
+    gap: 15px;
+  }
+  .pl-mia-on .pl-nav nav {
+    gap: 16px;
+  }
+  .mia-inner {
+    gap: 2%;
+    grid-template-columns: 1fr 1fr;
+    width: 96%;
+  }
+  .mia-sides button,
+  .mia-option button:first-child,
+  .mia-tabs button {
+    font-size: 13px;
+  }
+  .mia-caption {
+    flex-direction: column;
+    gap: 2px;
+  }
+  .mia-caption span:before {
+    display: none;
+  }
+  .mia-tools {
+    top: -4%;
+  }
+}
+@media (max-width: 900px) {
+  .pl-mia-on .pl-nav {
+    height: 65px;
+    gap: 8px;
+  }
+  .pl-mia-on .pl-nav nav {
+    display: none;
+  }
+  .pl-mia-on .pl-nav .pl-hamb {
+    display: flex !important;
+  }
+  .pl-mia-on .pl-brand {
+    margin-right: auto;
+    position: relative;
+    left: auto;
+    transform: none;
+  }
+  .pl-mia-on .pl-brand img {
+    width: 103px;
+  }
+  .pl-mia-on .pl-badge {
+    margin-right: 4px;
+  }
+  .pl-mia-on .pl-badge strong {
+    font-size: 11px;
+  }
+  .pl-mia-on .pl-cart-button {
+    padding: 7px 0 7px 5px;
+    border: none;
+  }
+  .pl-mia-on .pl-cart-button span {
+    display: none;
+  }
+  .mia-inner {
+    display: block;
+    width: 100%;
+    max-width: 620px;
+    padding: 0;
+  }
+  .mia-scene {
+    padding: 18px 0 16px;
+  }
+  #mia-title {
+    font-size: clamp(42px, min(13.8vw, 6.7svh), 70px);
+  }
+  .mia-scene > p {
+    font-size: clamp(15px, 4.3vw, 21px);
+    margin: 6px auto 10px;
+    width: 94%;
+  }
+  .mia-pizza {
+    width: min(73vw, 32svh, 350px);
+  }
+  .mia-tools {
+    top: 8%;
+    right: 3.8%;
+    gap: 8px;
+  }
+  .mia-tools button,
+  .mia-tools button:disabled {
+    width: 38px;
+    height: 38px;
+  }
+  .mia-caption {
+    margin: 10px 0 0;
+    font-size: 12px;
+    line-height: 1.25;
+    display: block;
+  }
+  .mia-caption b {
+    font-size: 15px;
+  }
+  .mia-caption span:before {
+    display: inline-block;
+    margin-inline: 8px;
+    width: 3px;
+    height: 3px;
+  }
+  .mia-panel {
+    border: none;
+    border-top: 1px solid #e0d2b7;
+    border-radius: 26px 26px 0 0;
+    padding: 15px 5% 0;
+    box-shadow: 0 -5px 14px #58320b08;
+  }
+  .mia-intro {
+    display: none;
+  }
+  .mia-sides button,
+  .mia-tabs button {
+    font-size: clamp(12px, 3.48vw, 15px);
+    gap: 6px;
+  }
+  .mia-sides button {
+    padding: 9px 0;
+  }
+  .mia-tabs {
+    margin: 5px 0 11px;
+  }
+  .mia-tabs button {
+    padding: 10px 1px;
+  }
+  .mia-options {
+    gap: 7px;
+  }
+  .mia-option > button:first-child {
+    padding: 12px 2px 9px;
+    min-height: 119px;
+    font-size: clamp(12px, 3.3vw, 15px);
+    border-radius: 14px;
+  }
+  .mia-option img {
+    height: clamp(50px, min(15vw, 7.6svh), 80px);
+    margin-bottom: 6px;
+  }
+  .mia-option i {
+    top: 5px;
+    right: 5px;
+    width: 20px;
+    height: 20px;
+  }
+  .mia-option span {
+    font-size: 12px;
+  }
+  .mia-summary {
+    margin: 8px 0;
+    min-height: 24px;
+    font-size: 12px;
+  }
+  .mia-name input {
+    padding: 10px 0;
+  }
+  .mia-buy {
+    position: sticky;
+    bottom: 0;
+    margin: 12px -5.56% 0;
+    padding: 11px 5.56% max(11px, env(safe-area-inset-bottom));
+    z-index: 11;
+    background: #fffcf4;
+    box-shadow: 0 -7px 16px #43280a08;
+  }
+  .mia-total strong {
+    font-size: 30px;
+  }
+  .mia-buy .mia-total strong {
+    letter-spacing: -0.035em;
+  }
+  .mia-buy button.mia-add {
+    font-size: 14px;
+    padding: 15px 9px;
+  }
+  .mia-buy .mia-bottom a {
+    margin-top: 9px;
+    font-size: 13px;
+  }
+  .mia-buy .mia-bottom:has(small) a {
+    font-size: 11px;
+    line-height: 1.18;
+    text-align: right;
+    gap: 0;
+  }
+  .mia-buy .mia-bottom:has(small) {
+    display: flex;
+    justify-content: space-between;
+    gap: 7px;
+    align-items: baseline;
+  }
+  .mia-buy .mia-bottom small {
+    font-size: 11px;
+    line-height: 1.18;
+    max-width: 40%;
+  }
+  .mia-scene .mia-caption .mia-to-name {
+    display: inline-flex;
+    align-items: center;
+    vertical-align: middle;
+    padding: 6px;
+    margin: -9px -3px -5px 0;
+    border: none;
+    background: none;
+  }
+  .mia-board .mia-friends {
+    position: absolute;
+    display: block;
+    width: 12%;
+    height: auto;
+    max-width: 74px;
+    left: 4%;
+    bottom: 2%;
+    mix-blend-mode: multiply;
+    rotate: -4deg;
+  }
+  .mia-scene {
+    padding-block: 13px;
+  }
+  .mia-tabs button {
+    padding-block: 9px;
+  }
+  .mia-name {
+    scroll-margin: 0 0 130px;
+  }
+  .mia .mia-options button {
+    scroll-margin-bottom: 126px;
+  }
+  .mia-buy > small {
+    position: absolute;
+    bottom: 100%;
+    left: 0;
+    right: 0;
+    background: #fffaf0;
+    padding: 6px 5%;
+    border-top: 1px solid var(--line);
+  }
+  .mia-buy .mia-add {
+    min-width: 0;
+  }
+  .mia-tools {
+    right: 2.8%;
+  }
+  .mia .mia-sides button {
+    font-weight: 600;
+  }
+  .mia-sides button[aria-pressed="true"] {
+    font-weight: 700;
+  }
+  .mia-buy > small {
+    margin-bottom: 0;
+  }
+}
+@media (max-width: 480px) {
+  .mia-options:has(.mia-option:nth-child(4)) .mia-option > button:first-child {
+    font-size: 11px;
+  }
+  .mia-options:has(.mia-option:nth-child(4)) .mia-option img {
+    height: 47px;
+  }
+  .mia-options:has(.mia-option:nth-child(4)) .mia-option .mia-more {
+    top: 0;
+    left: 0;
+  }
+  .mia-panel .mia-buy > div {
+    gap: 12px;
+  }
+  .mia-caption {
+    font-size: 11px;
+  }
+  .mia-caption b {
+    font-size: 13px;
+  }
+}
+@media (max-width: 390px) and (max-height: 810px) {
+  .mia-scene {
+    padding: 10px 0 11px;
+  }
+  .mia-pizza:not(.mia-mini) {
+    width: min(70vw, 30svh);
+  }
+  .mia-tools {
+    right: 2.7%;
+  }
+  .mia-option > button:first-child {
+    min-height: 109px;
+  }
+}
+/* Reservar una fila visible de selección antes de la barra de compra. */
+@media (max-width: 600px) and (min-height: 761px) and (max-height: 885px) {
+  .mia-scene {
+    padding-block: 11px;
+  }
+  .mia-caption {
+    margin-top: 6px;
+  }
+  .mia-panel {
+    padding-top: 11px;
+  }
+  .mia-tabs {
+    margin-block: 3px 9px;
+  }
+  .mia-summary {
+    margin-top: 6px;
+  }
+  .mia-buy {
+    padding-top: 8px;
+  }
+  .mia-option > button:first-child {
+    padding-block: 9px 7px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mia .mia-exit {
+    opacity: 0;
+  }
+  .mia *,
+  .pl-mia-on .pl-badge.open i {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+@media (min-width: 901px) and (max-height: 820px) {
+  .mia-inner {
+    padding-block: 21px;
+  }
+  .mia-intro {
+    margin-bottom: 11px;
+  }
+  .mia-intro img {
+    height: 60px;
+  }
+  .mia-panel {
+    padding-block: 18px;
+  }
+  .mia-option > button:first-child {
+    min-height: 125px;
+  }
+  .mia-option img {
+    height: 57px;
+  }
+  .mia-tabs {
+    margin-block: 8px 12px;
+  }
+  .mia-summary {
+    margin-block: 8px;
+  }
+  .mia-buy {
+    margin-top: 14px;
+    padding-top: 12px;
+  }
+  .mia-buy .mia-bottom a {
+    margin-top: 10px;
+  }
+}
+@media (max-width: 900px) {
+  body:has(> aside) .mia-scene {
+    padding-block: 9px;
+  }
+  body:has(> aside) .mia-scene .mia-pizza {
+    width: min(70vw, 29svh, 340px);
+  }
+  .mia-panel .mia-buy .mia-bottom {
+    min-height: 21px;
+  }
+}
+@media (max-height: 760px) and (max-width: 600px) {
+  .mia-scene {
+    padding-block: 8px;
+  }
+  .mia-pizza:not(.mia-mini) {
+    width: 28svh;
+  }
+  .mia-scene > p {
+    margin-block: 5px;
+  }
+  .mia-tools {
+    top: 3%;
+  }
+  .mia-caption {
+    margin-top: 5px;
+  }
+  .mia-panel {
+    padding-top: 9px;
+  }
+  .mia-tabs {
+    margin-block: 0 8px;
+  }
+  .mia-option > button:first-child {
+    min-height: 95px;
+  }
+  .mia-option img {
+    height: 42px;
+    margin-bottom: 2px;
+  }
+  .mia-buy {
+    padding-block: 8px;
+  }
+  .mia-buy .mia-bottom a {
+    margin-top: 6px;
+  }
+  .mia-sides button {
+    font-size: 12px;
+  }
+  .mia-tools button,
+  .mia-tools button:disabled {
+    width: 34px;
+    height: 34px;
+  }
+}

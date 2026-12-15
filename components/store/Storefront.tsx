@@ -1,4 +1,5 @@
 "use client";
+import { PizzaMia } from "./PizzaMia";
 import { CampaignHero } from "@/components/hero/CampaignHero";
 import { SalesChannels } from "./SalesChannels";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -53,6 +54,7 @@ export function Storefront({
   const [restored, setRestored] = useState(false);
   const [online, setOnline] = useState(true);
   const [syncError, setSyncError] = useState(false);
+  const [builderVisible,setBuilderVisible]=useState(!!initial.mia?.hero);
   const [openCart, setOpenCart] = useState(false);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [info, setInfo] = useState<Info>(null);
@@ -117,6 +119,14 @@ export function Storefront({
     }, 60000);
     return () => window.clearInterval(timer);
   }, [openCart, menu.settings.open, refresh]);
+  const hasBuilder=!!menu.mia;
+  useEffect(()=>{
+    const hero=document.getElementById("pizza-mia");
+    if(!hero) {setBuilderVisible(false);return;}
+    const observer=new IntersectionObserver(([entry])=>setBuilderVisible(entry.isIntersecting),{rootMargin:"0px 0px -120px"});
+    observer.observe(hero);
+    return ()=>observer.disconnect();
+  },[hasBuilder]);
   const count = cart.reduce((s, i) => s + i.quantity, 0);
   const total = cart.reduce((s, i) => s + i.quantity * linePrice(menu, i), 0);
   const products = menu.products
@@ -155,6 +165,14 @@ export function Storefront({
     }
     setEditor(null);
   }
+  const editing = editor?.index === undefined ? undefined : cart[editor.index];
+  const builder = menu.mia && <PizzaMia key={editing?.mia ? "edit"+editor?.index : "new"}
+    menu={menu.mia} canAdd={online && canOrder} editing={editing?.mia ? editing : undefined}
+    cancel={closeEditor} save={line=>{
+      if (editing?.mia && editor) saveProduct(line);
+      else { setCart(c=>[...c,line]); gotoCart(); }
+    }} />;
+  const hero = <CampaignHero content={menu.settings.hero} editorial={menu.mia?.hero} />;
   const zoneDialog = (
     <>
       <p className="pl-prose">
@@ -204,7 +222,7 @@ export function Storefront({
     </>
   );
   return (
-    <main className="pl-store" id="inicio">
+    <main className={menu.mia?"pl-store pl-mia-on":"pl-store"} id="inicio">
       <Live audience="public" />
       <header className="pl-header">
         <div className="pl-wrap pl-nav">
@@ -229,12 +247,14 @@ export function Storefront({
             />
           </a>
           <nav aria-label="Navegación principal">
-            <a className="active" href="#menu">
+            {builder && <a className="active" href="#pizza-mia">Pizza Mia!</a>}
+            <a className={builder?"":"active"} href="#menu">
               Menú
             </a>
             <button onClick={() => setInfo("about")}>Nuestra pizza</button>
             <button onClick={() => setInfo("zones")}>Zona de entrega</button>
           </nav>
+          {builder && <KitchenBadge open={menu.settings.open} />}
           <button
             type="button"
             className="pl-cart-button"
@@ -255,22 +275,23 @@ export function Storefront({
           {online && <button onClick={refresh}>Reintentar</button>}
         </div>
       ) : null}
-      <CampaignHero content={menu.settings.hero} />
+      {!menu.mia?.hero && hero}
+      {builder}
       {menu.settings.banner?.trim() && (
         <div className="pl-banner">{menu.settings.banner}</div>
       )}
-      <SalesChannels menu={menu} />
+      {!builder && <SalesChannels menu={menu} />}
       <section
         className="pl-menu pl-wrap"
         id="menu"
         aria-labelledby="pl-menu-title"
       >
         <div className="pl-menu-head">
-          <KitchenBadge open={menu.settings.open} />
+          {!builder && <KitchenBadge open={menu.settings.open} />}
           <div className="pl-title-ornament">
             <i />
             <h2 id="pl-menu-title" tabIndex={-1}>
-              Nuestro Menú
+              {builder ? "Nuestras especialidades" : "Nuestro Menú"}
             </h2>
             <i />
           </div>
@@ -318,6 +339,17 @@ export function Storefront({
           </button>
         </div>
       </section>
+      {menu.mia?.hero && hero}
+      {builder && <>
+        <section className="mia-photos pl-wrap">
+          <h2>Del horno de Pablo & Luca</h2>
+          <div>{["margherita","pepperoni","funghi"].map(p=>
+            <img key={p} src={"/media/mia/foto-"+p+".webp"} width="580" height="450" loading="lazy" alt={"Nuestra pizza "+p} />
+          )}</div>
+          <button onClick={()=>setInfo("zones")}><Bike size={22}/> Consulta entregas, cobertura en Aqua y recolección <ChevronRight size={17}/></button>
+        </section>
+        <SalesChannels menu={menu} />
+      </>}
       <footer className="pl-footer">
         <div className="pl-wrap">
           <a href="#inicio" aria-label="Volver al inicio">
@@ -329,7 +361,7 @@ export function Storefront({
           {sandbox && <small>Sandbox · pedidos de prueba</small>}
         </div>
       </footer>
-      {count > 0 && !openCart && !editor && !info && (
+      {count > 0 && !builderVisible && !openCart && !editor && !info && (
         <button type="button" className="pl-float-cart" onClick={gotoCart}>
           <ShoppingBag size={19} />
           <b>{count}</b>
@@ -345,7 +377,7 @@ export function Storefront({
           <button onClick={gotoCart}>Ver carrito</button>
         </div>
       )}
-      {selected && editor && (
+      {selected && editor && !editing?.mia && (
         <ProductEditor
           key={`${editor.id}:${editor.index ?? "new"}`}
           product={selected}
@@ -375,6 +407,8 @@ export function Storefront({
           online={online}
           onClose={() => setOpenCart(false)}
           onEdit={editProduct}
+          onDuplicate={index=>setCart(c=>[...c,{...c[index]}])}
+          onQuantity={(index,quantity)=>setCart(c=>c.map((line,i)=>i===index?{...line,quantity}:line))}
           onRemove={(index) => setCart((c) => c.filter((_, i) => i !== index))}
           refresh={refresh}
         />
@@ -393,6 +427,7 @@ export function Storefront({
           <div className="pl-dialog-body">
             {info === "nav" ? (
               <nav className="pl-mobile-nav">
+                {builder && <a href="#pizza-mia" onClick={()=>setInfo(null)}>Pizza Mia! <ChevronRight /></a>}
                 <a href="#menu" onClick={() => setInfo(null)}>
                   Menú <ChevronRight />
                 </a>

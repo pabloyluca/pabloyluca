@@ -19,6 +19,10 @@ import type {
   Mode,
   Tracking,
 } from "@/lib/contracts";
+import { trackMia } from "@/lib/mia-events";
+import { miaIssue } from "@/lib/pizza-mia";
+import { summary } from "./mia-composition";
+import { MiaPizza } from "./MiaPizza";
 import { Dialog } from "./Dialog";
 import { checkoutSession, trackCheckout } from "@/lib/checkout-analytics";
 import "./guest.css";
@@ -35,6 +39,8 @@ interface Props {
   menu: Menu;
   cart: CartLine[];
   onClose: () => void;
+  onDuplicate: (index: number)=>void;
+  onQuantity: (index:number,quantity:number)=>void;
   onEdit: (index: number) => void;
   onRemove: (index: number) => void;
   sandbox: boolean;
@@ -46,7 +52,7 @@ export function Cart({
   menu,
   cart,
   onClose,
-  onEdit,
+  onEdit, onDuplicate, onQuantity,
   onRemove,
   sandbox,
   refresh,
@@ -92,6 +98,7 @@ export function Cart({
       ? menu.settings.pickup
       : menu.settings.delivery && menu.zones.some((z) => z.enabled);
   const invalid = cart.some((line) => {
+    if(line.mia) return !menu.mia || !!miaIssue(menu.mia,line.mia);
     const product = menu.products.find((p) => p.id === line.productId);
     return (
       !product?.available ||
@@ -355,12 +362,22 @@ export function Cart({
                     );
                     return (
                       <li key={i}>
-                        {product && <img src={product.image} alt="" />}
+                        {line.mia && menu.mia ? <MiaPizza small menu={menu.mia} selection={line.mia}/> : product && <img src={product.image} alt="" />}
                         <div>
                           <h3>
                             {line.quantity} ×{" "}
-                            {product?.name ?? "Producto retirado"}
+                            {line.mia ? (line.mia.name || "PIZZA MIA") : product?.name ?? "Producto retirado"}
                           </h3>
+                          {line.mia && <>
+                            <p>{line.mia.name && "PIZZA MIA · "}{line.mia.toppings.map(summary).join(", ") || "Base Margherita"}</p>
+                            {(!menu.mia || miaIssue(menu.mia,line.mia)) && <p className="pl-danger">{menu.mia?miaIssue(menu.mia,line.mia):"PIZZA MIA no está disponible."}</p>}
+                            <div className="mia-quantity">
+                              <button aria-label="Reducir cantidad" disabled={line.quantity===1} onClick={()=>onQuantity(i,line.quantity-1)}>−</button>
+                              {line.quantity}
+                              <button aria-label="Aumentar cantidad" disabled={line.quantity>=50} onClick={()=>onQuantity(i,line.quantity+1)}>+</button>
+                              <button disabled={cart.length>=50} onClick={()=>onDuplicate(i)}>Duplicar</button>
+                            </div>
+                          </>}
                           {line.cheese && (
                             <p>
                               Queso vegano +
@@ -371,21 +388,21 @@ export function Cart({
                             <p>Sin {line.removed.join(", ")}</p>
                           )}
                           {line.note && <p>{line.note}</p>}
-                          {!product?.available && (
+                          {!line.mia && !product?.available && (
                             <p className="pl-danger">Ya no está disponible.</p>
                           )}
                           <div className="pl-line-actions">
-                            {product && (
+                            {product && (!line.mia || menu.mia) && (
                               <button
                                 onClick={() => onEdit(i)}
-                                aria-label={`Editar ${product.name}`}
+                                aria-label={`Editar ${line.mia ? line.mia.name || "PIZZA MIA" : product.name}`}
                               >
                                 <Pencil size={13} />
                                 Editar
                               </button>
                             )}
                             <button
-                              aria-label={`Eliminar ${product?.name ?? "pizza"}`}
+                              aria-label={`Eliminar ${line.mia ? line.mia.name || "PIZZA MIA" : product?.name ?? "pizza"}`}
                               onClick={() => onRemove(i)}
                             >
                               <Trash2 size={13} />
@@ -421,6 +438,7 @@ export function Cart({
                   disabled={blocked}
                   onClick={() => {
                     trackCheckout("checkout_started");
+                    if (cart.some(l=>l.mia)) trackMia("pizza_mia_checkout_started");
                     setStep("checkout");
                     setError("");
                   }}
@@ -451,11 +469,12 @@ export function Cart({
                       );
                       return (
                         <li key={index}>
-                          {product && <img src={product.image} alt="" />}
+                          {line.mia && menu.mia ? <MiaPizza small menu={menu.mia} selection={line.mia}/> : product && <img src={product.image} alt="" />}
                           <div>
                             <h3>
-                              {line.quantity} × {product?.name}
+                              {line.quantity} × {line.mia ? line.mia.name || "PIZZA MIA" : product?.name}
                             </h3>
+                            {line.mia && <p>{line.mia.toppings.map(summary).join(", ") || "Base Margherita"}</p>}
                             {line.cheese && (
                               <p>
                                 Queso vegano +

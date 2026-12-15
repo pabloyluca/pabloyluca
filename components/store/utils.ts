@@ -1,13 +1,16 @@
+import { miaPrice } from "@/lib/pizza-mia";
+import { validMia } from "./mia-composition";
 import { discountAmount } from "@/lib/price";
-import type { CartLine, Menu, OrderStatus } from "@/lib/contracts";
+import type { AdminData, CartLine, Menu, OrderStatus } from "@/lib/contracts";
 
-export const money = (cents: number) =>
+const mxn = [0, 2].map(minimumFractionDigits =>
   new Intl.NumberFormat("es-MX", {
     style: "currency",
     currency: "MXN",
-    minimumFractionDigits: cents % 100 ? 2 : 0,
+    minimumFractionDigits,
     maximumFractionDigits: 2,
-  }).format(cents / 100);
+  }));
+export const money = (cents: number) => mxn[cents % 100 ? 1 : 0].format(cents / 100);
 
 export const statusNames: Record<OrderStatus, string> = {
   pending: "Pendiente de pago",
@@ -23,7 +26,8 @@ export const statusNames: Record<OrderStatus, string> = {
 };
 
 export const CART_KEY = "pablo-luca.cart.v1";
-export function linePrice(menu: Pick<Menu, "products" | "settings">, line: CartLine) {
+export function linePrice(menu: Pick<Menu, "products" | "settings" | "mia"> | AdminData, line: CartLine) {
+  if (line.mia) return menu.mia && "basePrice" in menu.mia ? miaPrice(menu.mia,line.mia) : 0;
   const base = menu.products.find((p) => p.id === line.productId)?.price ?? 0;
   return (
     base + (line.cheese === "vegan" ? (menu.settings.veganSurcharge ?? 0) : 0)
@@ -37,6 +41,7 @@ export function restoreCart(): CartLine[] {
       Boolean(
         item &&
           typeof item.productId === "string" &&
+          (item.mia === undefined || validMia(item.mia)) &&
           (item.cheese === undefined || item.cheese === "vegan") &&
           Number.isInteger(item.quantity) &&
           item.quantity > 0 &&

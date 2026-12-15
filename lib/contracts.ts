@@ -46,6 +46,8 @@ export interface Product {
   position: number;
 }
 export interface Settings {
+  miaRevision?: number;
+  mia?: import("./pizza-mia").MiaConfig;
   heroVersions?: import("./hero").HeroVersions;
   directEnabled?: boolean;
   minimumWeb?: number;
@@ -85,6 +87,7 @@ export interface Promotion {
   enabled: boolean;
 }
 export interface Menu {
+  mia?: import("./pizza-mia").MiaMenu;
   doughRefreshMs?: number | null;
   paymentNotice?: string;
   commercial?: import("./sales-channels").StorefrontChannels;
@@ -106,6 +109,7 @@ export interface Menu {
   promotions: Promotion[];
 }
 export interface CartLine {
+  mia?: import("./pizza-mia").MiaSelection;
   cheese?: "vegan";
   productId: string;
   quantity: number;
@@ -144,7 +148,13 @@ export interface Tracking {
   estimatedAt?: string | null;
   address: string;
   paid: number;
-  products: {name:string; quantity:number; cheese:string|null; note:string}[];
+  products: {
+    name: string;
+    quantity: number;
+    cheese: string | null;
+    note: string;
+    mia?: ReturnType<typeof import("./mia-preparation").miaSummary>;
+  }[];
   paymentId: string|null;
   challenge: {externalResourceURL:string; creq:string}|null;
   attempt: boolean;
@@ -157,6 +167,9 @@ export interface Tracking {
   updatedAt: string;
 }
 export interface Unit {
+  mia?: import("./pizza-mia").MiaPart[];
+  miaSizeCm?: number;
+  miaFinance?: { version: string; basePrice: number; extraPrice: number; cost: number; partial: boolean };
   cheese?: "swap" | "native" | null;
   cheeseSupplement?: number;
   id: string;
@@ -309,6 +322,7 @@ export interface Purchase {
   supplier: string;
 }
 export interface AdminData {
+  mia?: { revision: number; config: import("./pizza-mia").MiaConfig; sandbox: boolean };
   doughRefreshMs?: number | null;
   uberReviews?: {id:string; code:string|null; issue:string}[];
   purchases: Purchase[];

@@ -242,12 +242,19 @@ export async function orders(d: DB, privateData: boolean) {
           'amount',h.new_amount,'reason',h.reason) order by h.id) from pl_finance.pos_income_history h where h.order_id=o.id) as "incomeHistory",
         o.total,o.customer_name as name,o.phone,o.email,o.address,o.delivery_references as "references",o.notes,o.created_at as "createdAt"`
     : "";
+  // En cocina sólo se necesitan la receta y el tamaño. El costeo queda en el ERP.
+  const miaFinance = privateData
+    ? `, 'miaFinance', jsonb_build_object('version',i.mia->'version','basePrice',i.mia->'basePrice',
+         'extraPrice',i.mia->'extraPrice','cost',i.mia->'cost','partial',i.mia->'partial')`
+    : "";
   return d.query<
     KitchenOrder | AdminOrder
   >(`select o.id,o.number,o.status,o.mode,o.channel,o.payment_status as "paymentStatus",${accepted} as "paidAt"${extra}${uber},
  case when o.status in ('ready','dispatched') then o.updated_at end as "stageEndedAt",
  case when o.channel='pos' and o.external_platform is not null then jsonb_build_object('platform',o.external_platform,'folio',o.external_folio) end as "externalPos",
- coalesce((select jsonb_agg(jsonb_build_object('id',u.id,'name',i.name,'image',i.image,'removed',i.removed,'note',i.note,'cheese',i.cheese,'cheeseSupplement',i.cheese_supplement,'status',u.status,'startedAt',u.started_at,'endsAt',u.ends_at) order by i.id,u.ordinal) from order_items i join order_item_units u on u.item_id=i.id where i.order_id=o.id),'[]') as units
+ coalesce((select jsonb_agg(jsonb_build_object('id',u.id,'name',i.name,'image',i.image,'removed',i.removed,'note',i.note,'cheese',i.cheese,'cheeseSupplement',i.cheese_supplement,'status',u.status,'startedAt',u.started_at,'endsAt',u.ends_at)
+  || case when i.mia is null then '{}'::jsonb else jsonb_build_object(
+    'mia',i.mia->'items','miaSizeCm',i.mia->'sizeCm'${miaFinance}) end order by i.id,u.ordinal) from order_items i join order_item_units u on u.item_id=i.id where i.order_id=o.id),'[]') as units
  from orders o ${joined} ${privateData ? "" : `where ${accepted} is not null and o.status in ('confirmed','preparing','baking','ready','dispatched')`} order by o.created_at ${privateData ? "desc limit 300" : "asc"}`);
 }
 export async function notify(

@@ -35,6 +35,8 @@ export async function calculateCart(
   zoneId?: string,
   promoCode?: string,
 ) {
+  if (items.some(line => line.mia))
+    throw new HttpError(422, "PIZZA MIA se cotiza y se pide desde la tienda web.");
   const { products, zones, promotions, settings } = await getMenu();
   let subtotal = 0;
   for (const line of items) {

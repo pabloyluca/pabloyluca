@@ -9,3 +9,9 @@ test-results/
 playwright-report/
 *.tsbuildinfo
 supabase/.temp/
+
+# Sólo en el expediente privado de QA. Las capturas muestran tarifas provisionales.
+docs/qa/pizza-mia/
+docs/PIZZA-MIA-COSTOS.md
+docs/PIZZA-MIA-QA.md
+docs/PL-PIZZAMIA-001.md

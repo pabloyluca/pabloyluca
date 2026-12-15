@@ -41,6 +41,8 @@
   font-weight: 600; gap: 12px; margin: 12px 0; font-size: 15px;
 }
 .pl-payment-lines small { display: block; }
+.pl-payment-lines summary { padding-block: 5px; color: var(--forest); font-size: 13px; cursor: pointer; }
+.pl-payment-lines details small + small { margin-top: 4px; }
 .pl-payment-lines img { display: block; object-fit: cover; border-radius: 10px; }
 .pl-adjustment { font-size: 14px; color: var(--forest); margin: 8px 0; }
 .pl-adjustment svg { flex: none; }

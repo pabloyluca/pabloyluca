@@ -29,7 +29,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="es-MX">
       <body>
-        {["visual-preview","online-sandbox"].includes(process.env.COMMERCE_MODE || "") && <aside style={{textAlign:"center",padding:"6px 12px",fontSize:13,background:"#eae2cf",color:"#153b28"}}><strong>SANDBOX</strong> · {process.env.COMMERCE_MODE==="visual-preview" ? "Vista de solo lectura · Cocina cerrada" : "Pedidos de prueba"}</aside>}
+        {["visual-preview","online-sandbox"].includes(process.env.COMMERCE_MODE || "") && <aside style={{textAlign:"center",padding:"6px 12px",fontSize:13,background:"#eae2cf",color:"#153b28"}}><strong>SANDBOX</strong> · {process.env.COMMERCE_MODE==="visual-preview" ? process.env.PIZZA_MIA_ENABLED==="true" ? "Simulación privada · Precios de prueba · Sin pagos" : "Vista de solo lectura · Cocina cerrada" : "Pedidos de prueba"}</aside>}
         {children}
         <InstallShell />
       </body>

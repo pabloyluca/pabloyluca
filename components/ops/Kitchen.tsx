@@ -1,4 +1,5 @@
 "use client";
+import { MiaRecipe } from "./MiaRecipe";
 import { platformNames } from "@/lib/sales-channels";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -519,6 +520,7 @@ function UnitCard({
         </div>
         {u.status === "ready" && <Check aria-label="Lista" className="kds-ready" />}
       </div>
+      {u.mia && <MiaRecipe unit={u} />}
       {u.status === "queued" && u.endsAt && (
         <strong role="timer" aria-label={"Preparación de " + u.name + " " + (index + 1)}>
           Preparación · {clock(rest)}

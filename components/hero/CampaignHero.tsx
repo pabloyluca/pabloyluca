@@ -3,15 +3,16 @@ import { initialHero, type HeroContent } from "@/lib/hero";
 import "./hero.css";
 
 type Device = "desktop" | "mobile";
-export function CampaignHero({ content = initialHero, preview }: {
+export function CampaignHero({ content = initialHero, preview, editorial }: {
   content?: HeroContent;
+  editorial?: boolean;
   preview?: Device;
 }) {
   if (!content.enabled) return null;
   const mobile = content.mobileImageEnabled ? content.mobileImage : null;
   const media = preview ? (preview === "mobile" ? "all" : "not all") : "(max-width: 680px)";
   const compactOriginal = content.image.url === initialHero.image.url;
-  const Title = preview ? "p" : "h1";
+  const Title = preview ? "p" : editorial ? "h2" : "h1";
   const style = {
     "--hero-x": content.x + "%", "--hero-y": content.y + "%",
     "--hero-color": content.color,
@@ -28,7 +29,7 @@ export function CampaignHero({ content = initialHero, preview }: {
           {mobile ? <source media={media} srcSet={mobile.url} width={mobile.width} height={mobile.height} />
             : compactOriginal && <source media={media} srcSet="/media/hero-artesanal-780.webp 780w, /media/hero-artesanal.webp 1774w" sizes="100vw" />}
           <img src={content.image.url} alt="Portada de Pablo & Luca" width={content.image.width}
-            height={content.image.height} loading="eager" fetchPriority={preview ? "auto" : "high"} />
+            height={content.image.height} loading={editorial?"lazy":"eager"} fetchPriority={preview || editorial ? "auto" : "high"} />
         </picture>}
         <div className="campaign-copy">
           {content.titleEnabled && content.title && <Title className="campaign-title">{content.title}</Title>}

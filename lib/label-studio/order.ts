@@ -1,3 +1,4 @@
+import { miaSummary } from "../mia-preparation";
 import type { PizzaLabel } from "../domain/label-jobs";
 import type { Block } from "./model";
 import { renderLabel } from "./render";
@@ -49,6 +50,11 @@ export function renderPizza(p: PizzaLabel) {
       rule();
       line(warning, 12, true);
     } else {
+      if (p.mia) {
+        for (const { side, title, text } of miaSummary(p.mia)) {
+          line(title.toUpperCase() + " · " + text, size, side !== "whole");
+        }
+      }
       line(modifiers, size, true);
       line(clean(p.note), size, true);
       if (clean(p.notes)) line("Nota: " + clean(p.notes));

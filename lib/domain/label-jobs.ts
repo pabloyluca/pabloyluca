@@ -3,6 +3,7 @@ import { catalogPosEnabled } from "../mode";
 import { requireState } from "./common";
 
 export interface LabelRow {
+  mia?: import("../pizza-mia").MiaPart[] | null;
   channel: string;
   environment: string;
   number: number;
@@ -43,6 +44,7 @@ export async function enqueueOriginal(d: DB, orderId: string, rows: LabelRow[]) 
       labels.push({
         version: 2, box: labels.length + 1, boxes, channel, environment, number,
         external, date, mode, name, cheese, removed, note, extras, ...dispatch,
+        ...(direct && row.mia ? { mia: row.mia.filter(part => part.stage !== "box") } : {}),
         ...(direct ? { customer: row.customer, phone: row.phone, estimated: row.estimated, notes: row.notes } : {}),
       });
     }
@@ -78,7 +80,7 @@ export async function queueDirectLabels(d: DB, orderId: string) {
             case when o.external_platform is null then o.mode end as mode,
             nullif(o.customer_name,'Mostrador') as customer,o.phone,o.address,o.postcode,
             z.name as zone,o.delivery_references as "references",o.notes,o.estimated_at as estimated,
-            i.name,i.quantity,i.cheese,i.removed,i.note
+            i.name,i.quantity,i.cheese,i.removed,i.note,i.mia->'items' as mia
      from orders o join order_items i on i.order_id=o.id left join delivery_zones z on z.id=o.zone_id where o.id=$1 and (
        (o.paid_at is not null and ((o.channel='store' and o.checkout_flow in ('bricks','pro') and o.status='confirmed' and o.payment_status='approved')
          or (o.channel='pos' and o.payment_status='manual')))

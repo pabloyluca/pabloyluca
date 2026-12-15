@@ -1,5 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { LockKeyhole, Store, Truck } from "lucide-react";
+import type { MiaPart } from "@/lib/pizza-mia";
+import { miaSummary } from "@/lib/mia-preparation";
 import { webDb } from "@/lib/db";
 import { getStaff } from "@/lib/auth";
 import { stripeAccess } from "@/lib/integrations/stripe-config";
@@ -20,7 +22,7 @@ export const metadata = {
 
 type Item = {
   name: string; image: string; quantity: number; price: number;
-  cheese: string | null; removed: string[];
+  cheese: string | null; removed: string[]; mia: MiaPart[] | null;
 };
 
 export default async function PaymentPage({ params }: { params: Promise<{ token: string }> }) {
@@ -46,7 +48,7 @@ export default async function PaymentPage({ params }: { params: Promise<{ token:
       exists(select 1 from mp_attempts where order_id=o.id) submitted,
       exists(select 1 from stripe_attempts where order_id=o.id and status<>'cancelled') express,
       (select jsonb_agg(jsonb_build_object('name',i.name,'image',i.image,'quantity',i.quantity,
-        'price',i.unit_price,'cheese',i.cheese,'removed',i.removed) order by i.name,i.id)
+        'price',i.unit_price,'cheese',i.cheese,'removed',i.removed,'mia',i.mia->'items') order by i.name,i.id)
         from order_items i where order_id=o.id) items
      from orders o join checkout_flags f on f.singleton join mp_settings m on m.singleton
      left join delivery_zones z on z.id=o.zone_id where o.token=$1`,
@@ -86,6 +88,14 @@ export default async function PaymentPage({ params }: { params: Promise<{ token:
                   <img src={item.image} alt="" width="60" height="60" />
                   <div>
                     {item.quantity} × {item.name}
+                    {item.mia && (
+                      <details>
+                        <summary>Ver ingredientes</summary>
+                        {miaSummary(item.mia).map(({ side, title, text }) => (
+                          <small key={side}><b>{title}</b> · {text}</small>
+                        ))}
+                      </details>
+                    )}
                     {item.cheese && <small>Queso vegano</small>}
                     {!!item.removed?.length && <small>Sin {item.removed.join(", ")}</small>}
                   </div>

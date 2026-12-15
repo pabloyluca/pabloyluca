@@ -7,6 +7,7 @@ import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { execFileSync } from "node:child_process";
 import postgres from "postgres";
+import { assertMiaNative } from "../tests/mia-native.fixture.mjs";
 import { assertCheckoutRoles } from "../tests/express-rls.fixture.ts";
 import { checkout, applyPayment } from "../lib/domain/commerce.ts";
 import { beginStripeAttempt } from "../lib/domain/express.ts";
@@ -111,6 +112,7 @@ try {
     (select count(*)::int from sandbox_label_jobs where order_id=${delayedOrder.id}) labels`;
   assert.deepEqual(delayed,{sales:0,held:0,labels:0});
   console.log("PASS · vencimiento mientras una aprobación espera el bloqueo de cocina");
+  await assertMiaNative(setup);
 } finally {
   await Promise.all([pool?.end(),setup?.end()]);
   if (started) pg("pg_ctl", ["stop","-D",data,"-m","fast","-w"]);

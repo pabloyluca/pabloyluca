@@ -4,6 +4,7 @@ import { defaultCard, socialMetadata } from "@/lib/social-card";
 import { currentCard } from "@/lib/social-store";
 import { isPublicCatalog, isVisualPreview, isSandbox } from "@/lib/mode";
 import "@/styles/store.css";
+import "@/styles/pizza-mia.css";
 
 export const dynamic = "force-dynamic";
 export async function generateMetadata() {

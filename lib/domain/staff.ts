@@ -1,3 +1,5 @@
+import { editStudio, studioState } from "./mia-studio";
+import { miaMetrics } from "./mia-analytics";
 import { editHero, heroActions } from "./hero-editor";
 import { installSerrano, serranoId } from "../db/serrano";
 import { readFile } from "node:fs/promises";
@@ -66,6 +68,11 @@ export async function adminData(actor?: string): Promise<AdminData> {
   return asStaff(actor, readAdmin);
 }
 
+export async function studioMetrics(actor: string) {
+  requireState(process.env.PIZZA_MIA_ENABLED === "true", "Experiencia desactivada.", 404);
+  return asStaff(actor, miaMetrics);
+}
+
 async function readAdmin(d: DB): Promise<AdminData> {
   const config = await settings(d);
   return {
@@ -74,6 +81,7 @@ async function readAdmin(d: DB): Promise<AdminData> {
     doughRefreshMs: await doughRefresh(d),
     purchases: await purchases(d),
     settings: config,
+    mia: studioState(config),
     products: await products(d, false, config.limitDough),
     zones: await zones(d),
     promotions: await promotions(d),
@@ -902,17 +910,19 @@ export async function mutate(
     requireState(role === "ADMIN", "Solo ADMIN puede editar lotes de masa.", 403);
   if (action === "pos.income" || action === "pos.externalCommission")
     requireState(role === "ADMIN", "Solo ADMIN puede editar el ingreso o la comisión.", 403);
+  const studio = action === "mia.save" || action === "mia.restore";
   return (await db()).tx(async (d) => {
     if (isCatalogCMS()) {
       const posOperation = catalogPosEnabled() && (action === "pos.charge" || action === "pos.income" || action === "pos.externalCommission" || (kitchenActions.has(action) && (action !== "order.reprint" || role !== "KITCHEN")));
       requireState(role !== "KITCHEN" || posOperation, "Permisos insuficientes.", 403);
-      const editable = heroActions.includes(action) || inventoryActions.has(action) || action.startsWith("product.") || ["expense.create","sale.create","settings.save","channel.presentation","channel.save","zone.save","promotion.save","recipe.save","sauce.save"].includes(action);
+      const editable = studio || heroActions.includes(action) || inventoryActions.has(action) || action.startsWith("product.") || ["expense.create","sale.create","settings.save","channel.presentation","channel.save","zone.save","promotion.save","recipe.save","sauce.save"].includes(action);
       requireState(editable || posOperation,"Operación no disponible en este entorno.",409);
       await d.query("select set_config('pl.staff_id', $1, true)",[id.parse(actor)]);
-      if (catalogPosEnabled() && (action === "settings.save" || heroActions.includes(action)))
+      if (catalogPosEnabled() && (studio || action === "settings.save" || heroActions.includes(action)))
         await d.query("select set_config('pl.pos_settings','on',true)");
     }
     await lock(d);
+    if (studio) return editStudio(d, action, payload, actor);
     if (heroActions.includes(action)) return editHero(d, action, payload, actor);
     if (action === "product.publishMareEMonte") {
       z.object({ confirm: z.literal("Mare e Monte") }).strict().parse(payload);

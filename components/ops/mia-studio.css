@@ -1,0 +1,102 @@
+.mia-studio {
+  color: var(--op-dark);
+  container-type: inline-size;
+}
+.mia-studio fieldset { margin: 0; min-width: 0; border: none; padding: 0; }
+.mia-studio .ms-head, .mia-studio .ms-row, .mia-studio .ms-actions, .mia-studio .ms-options {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  align-items: center;
+}
+.mia-studio .ms-head { margin: 0 0 16px; flex-wrap: wrap; }
+.mia-studio h2 { font: bold clamp(24px, 3vw, 34px)/1.1 Georgia, serif; letter-spacing: -.04em; }
+.mia-studio h3 { font: bold 20px/1.15 Georgia, serif; }
+.mia-studio p { color: var(--op-muted); font-size: 13px; }
+.mia-studio .ms-head small { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; font-weight: bold; }
+.mia-studio .ms-top, .mia-studio .ms-story, .mia-studio .ms-prices, .mia-studio .ms-values,
+.mia-studio .ms-items, .mia-studio .ms-report, .mia-studio .ms-metrics {
+  display: grid;
+  gap: 14px;
+}
+.mia-studio .op-panel { margin-bottom: 0; }
+.mia-studio .ms-top { grid-template-columns: minmax(0, 4fr) minmax(0, 5fr); margin-bottom: 14px; }
+.mia-studio .ms-story { grid-template-columns: repeat(2, minmax(0,1fr)); }
+.mia-studio .ms-preview {
+  background: radial-gradient(circle at 80% 15%, #34704e, var(--op-dark) 79%);
+  border-radius: 14px;
+  color: var(--op-paper);
+  display: grid;
+  position: relative;
+  align-items: center;
+  grid-template-columns: 54% 46%;
+  padding: 22px;
+  isolation: isolate;
+  overflow: hidden;
+}
+.mia-studio .ms-preview h3 { font-size: clamp(25px, 3.4cqw, 48px); letter-spacing: -.04em; margin-bottom: 8px; overflow-wrap: anywhere; }
+.mia-studio .ms-preview p { color: inherit; max-width: 220px; font-size: 15px; overflow-wrap: anywhere; }
+.mia-studio .ms-preview span { font-size: 13px; font-weight: bold; display: block; color: #f4c164; margin-bottom: 6px; }
+.mia-studio .ms-preview img { width: min(120%, 250px); max-width: none; justify-self: end; margin-right: -18%; filter: drop-shadow(0 12px 14px #02180e77); z-index: -1; grid-row: span 2; }
+.mia-studio .ms-preview .ms-upload { justify-self: start; color: var(--op-paper); }
+.mia-studio .ms-field { display: grid; gap: 6px; align-self: start; font-weight: bold; font-size: 12px; }
+.mia-studio .ms-field input { width: 100%; font-weight: normal; font-size: 15px; }
+.mia-studio .ms-wide { grid-column: 1 / -1; }
+.mia-studio .ms-switch { display: flex; align-items: center; gap: 7px; cursor: pointer; font-weight: 600; }
+.mia-studio .ms-switch input { margin: 0; }
+.mia-studio .ms-prices { grid-template-columns: repeat(3,minmax(0,1fr)) minmax(0,2fr); align-items: center; }
+.mia-studio .ms-prices p { margin-top: 5px; }
+.mia-studio .ms-intro { margin: 22px 0 14px; }
+.mia-studio .ms-intro p { margin-top: 6px; }
+.mia-studio .ms-items { grid-template-columns: repeat(3,minmax(0,1fr)); align-items: start; }
+.mia-studio .ms-items .op-panel { display: grid; gap: 13px; padding: 14px; }
+.mia-studio .ms-row img { object-fit: contain; }
+.mia-studio .ms-row .ms-switch { margin-right: auto; font-weight: bold; font-size: 15px; }
+.mia-studio .ms-row button { flex: none; }
+.mia-studio .ms-values { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
+.mia-studio .ms-options { border-top: 1px solid var(--op-line); align-items: start; padding-top: 10px; font-size: 13px; flex-wrap: wrap; }
+.mia-studio .ms-options summary { color: var(--op-green); cursor: pointer; font-weight: bold; }
+.mia-studio .ms-options .ms-switch { margin: 12px 0; }
+.mia-studio .ms-upload { display: inline-flex; gap: 6px; align-items: center; position: relative; cursor: pointer; color: var(--op-green); font-size: 13px; font-weight: bold; }
+.mia-studio .ms-upload input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
+.mia-studio .ms-upload:focus-within { outline: 3px solid #b67422; outline-offset: 3px; }
+.mia-studio .ms-actions {
+  position: sticky;
+  bottom: 0;
+  margin: 14px 0 0;
+  padding: 12px;
+  flex-wrap: wrap;
+  justify-content: end;
+  background: var(--op-card);
+  border: 1px solid var(--op-line);
+  border-radius: 14px;
+  box-shadow: 0 -4px 15px #3829040d;
+}
+.mia-studio .ms-actions [role] { margin-right: auto; }
+.mia-studio .ms-actions [role=alert] { color: #992112; }
+.mia-studio .ms-metrics {
+  grid-template-columns: repeat(auto-fit,minmax(102px,1fr));
+  background: var(--op-dark); color: var(--op-paper); padding: 18px; border-radius: 14px;
+}
+.mia-studio .ms-metrics b { display: block; font: bold 30px/1.1 Georgia,serif; }
+@container (max-width: 970px) {
+  .mia-studio .ms-items { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .mia-studio .ms-prices { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .mia-studio .ms-prices > div { grid-column: 1/-1; }
+}
+@container (max-width: 800px) {
+  .mia-studio .ms-top { grid-template-columns: minmax(0,1fr); }
+  .mia-studio .ms-preview img { max-width: 210px; justify-self: end; }
+  .mia-studio .ms-preview { padding: 18px; }
+}
+@container (max-width: 650px) {
+  .mia-studio .ms-items, .mia-studio .ms-story { grid-template-columns: minmax(0,1fr); }
+  .mia-studio .ms-actions { justify-content: stretch; }
+  .mia-studio .ms-actions button { flex: auto; }
+  .mia-studio .ms-prices { gap: 6px; padding: 12px; align-items: end; }
+  .mia-studio .ms-prices .ms-field { align-self: end; }
+  .mia-studio .ms-preview img { width: 112%; margin-right: -14%; }
+  .mia-studio .ms-preview p { font-size: 14px; padding-right: 4px; }
+  .mia-studio .ms-actions .op-secondary, .mia-studio .ms-actions .op-primary { padding: 8px; font-size: 12px; }
+  .mia-studio .ms-field input { font-size: 16px; }
+}

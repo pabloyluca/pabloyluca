@@ -1,5 +1,6 @@
 import "server-only";
 import type { Menu } from "./contracts";
+import { previewMia } from "./domain/pizza-mia";
 import published from "./published-menu.json";
 import {
   paymentSettings,
@@ -12,6 +13,13 @@ import { isPublicCatalog, isVisualPreview } from "./mode";
 
 export async function storefrontMenu(): Promise<Menu> {
   if (isPublicCatalog() || isVisualPreview()) {
+    if (isVisualPreview() && process.env.PIZZA_MIA_ENABLED === "true" && process.env.VERCEL_ENV !== "production") {
+      const demo = published as Menu;
+      return { ...demo, mia: previewMia(demo.products),
+        settings: { ...demo.settings, open: true, directEnabled: true, pickup: true },
+        paymentNotice: "Simulación privada. El pago está desactivado.",
+      };
+    }
     return {
       ...published,
       settings: { ...published.settings, open: false },

@@ -27,12 +27,14 @@ import {
   type Mutate,
 } from "./shared";
 
+import { PizzaMiaStudio } from "./PizzaMiaStudio";
 import { HeroEditor } from "./HeroEditor";
 import { SalesChannelEditor } from "./SalesChannelEditor";
 
 type Props = { data: AdminData; mutate: Mutate };
 const tabs = [
   "Pizzas",
+  "PIZZA MIA Studio",
   "Promociones",
   "Banners / Home",
   "Horarios",
@@ -67,7 +69,7 @@ export function Catalog({ data, mutate, busy, isAdmin }: Props & { busy: boolean
   return (
     <>
       <div className="op-tabs">
-        {tabs.map((t) => (
+        {tabs.filter(t => t !== "PIZZA MIA Studio" || data.mia).map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
@@ -247,6 +249,8 @@ export function Catalog({ data, mutate, busy, isAdmin }: Props & { busy: boolean
             />
           )}
         </>
+      ) : tab === "PIZZA MIA Studio" && data.mia ? (
+        <PizzaMiaStudio studio={data.mia} mutate={mutate} />
       ) : tab === "Canales de venta" ? (
         <SalesChannelEditor data={data} mutate={mutate} busy={busy} />
       ) : (

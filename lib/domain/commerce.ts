@@ -1,3 +1,6 @@
+import type { MiaPart } from "../pizza-mia";
+import { miaSummary } from "../mia-preparation";
+import { miaSelectionSchema, quoteMia, readMia } from "./pizza-mia";
 import { queueDirectLabels } from "./label-jobs";
 import { checkTakingPayments, gateway, simulator, webCheckoutFlow } from "../integrations/mp-config";
 import { platformIds, platformNames, storefrontChannels } from "../sales-channels";
@@ -37,6 +40,7 @@ import {
 const line = z
   .object({
     productId: id,
+    mia: miaSelectionSchema.optional(),
     quantity: z.number().int().min(1).max(50),
     cheese: z.literal("vegan").optional(),
     removed: z.array(clean(120)).max(40).default([]),
@@ -86,18 +90,19 @@ export async function getPendingByToken(token: string) {
     ]),
   );
 }
-export async function tracking(token: string) {
+export async function tracking(token: string): Promise<Tracking | null> {
   if (!/^[\w-]{40,80}$/.test(token)) return null;
-  return list(
+  type StoredItem = Omit<Tracking["products"][number], "mia"> & { mia: MiaPart[] | null };
+  const order = list(
     await (
       await webDb()
-    ).query<Tracking>(
+    ).query<Omit<Tracking, "products"> & { products: StoredItem[] }>(
       `select number,checkout_flow as flow,estimated_at as "estimatedAt",case when status='pending' and expires_at<=now() then 'cancelled' else status end as status,mode,
       case when status='pending' and expires_at<=now() and payment_status='pending' then 'expired' else payment_status end as "paymentStatus",
       updated_at as "updatedAt",address,
       coalesce((select amount from payments where id=o.settled_payment_id and order_id=o.id and currency='MXN'),0) paid,
       coalesce((select refunded from payments where id=o.settled_payment_id and order_id=o.id),0) refunded,
-      (select jsonb_agg(jsonb_build_object('name',name,'quantity',quantity,'cheese',cheese,'note',note) order by id) from order_items where order_id=o.id) products,
+      (select jsonb_agg(jsonb_build_object('name',name,'quantity',quantity,'cheese',cheese,'note',note,'mia',mia->'items') order by id) from order_items where order_id=o.id) products,
       (select payment_id from mp_attempts where order_id=o.id) as "paymentId",
       (select challenge from mp_attempts where order_id=o.id and o.payment_status in ('pending','processing')) challenge,
       exists(select from stripe_attempts where order_id=o.id and status<>'cancelled') as "stripeAttempt",
@@ -108,6 +113,13 @@ export async function tracking(token: string) {
       [token],
     ),
   );
+  if (!order) return null;
+  // El enlace del cliente sólo muestra nombres y distribución, sin la ficha interna.
+  return {
+    ...order,
+    products: (order.products ?? []).map(({ mia, ...item }) =>
+      mia ? { ...item, mia: miaSummary(mia) } : item),
+  };
 }
 export async function getMenu() {
   const d = await db();
@@ -116,6 +128,7 @@ export async function getMenu() {
   const catalog = await products(d, true, s.limitDough);
   return {
     doughRefreshMs,
+    mia: process.env.PIZZA_MIA_ENABLED === "true" ? (await readMia(await webDb(), s, catalog))?.menu : undefined,
     commercial: storefrontChannels(
       await d.query<{
         id: string;
@@ -189,12 +202,22 @@ export async function quote(
   }
   const catalog = await products(d, false, s.limitDough),
     costs = await recipes(d);
+  const mia = v.items.some(x => x.mia) ? await readMia(d, s, catalog, !!excludeOrder) : undefined;
   const lines = v.items.map((x) => {
     const p = catalog.find((p) => p.id === x.productId);
     requireState(
       p && p.available && !p.archived,
       "Una pizza ya no está disponible.",
     );
+    const c = costs.find(r => r.productId === p.id);
+    if (x.mia) {
+      requireState(web && mia, "PIZZA MIA no está disponible.");
+      const custom = quoteMia(mia, x, !!c?.complete);
+      return {
+        x, p: { ...p, name: custom.name, price: custom.price, image: custom.image },
+        supplement: 0, c, snapshot: custom.snapshot,
+      };
+    }
     requireState(
       x.removed.every((i) => p.removable.includes(i)) &&
         new Set(x.removed).size === x.removed.length,
@@ -215,7 +238,7 @@ export async function quote(
     }
     requireState(p.stockPortions?.standard.length, "Esta pizza no tiene una receta de inventario.");
     const supplement = x.cheese ? s.veganSurcharge! : 0;
-    return { x, p, supplement, c: costs.find((r) => r.productId === p.id) };
+    return { x, p, supplement, c, snapshot: null };
   });
   const subtotal = lines.reduce(
     (sum, { x, p, supplement }) => sum + x.quantity * (p.price + supplement),
@@ -228,6 +251,15 @@ export async function quote(
     );
     requireState(promo, "La promoción ya no está disponible.");
     discount = discountAmount(subtotal, promo.percent);
+  }
+  if (mia && mia.config.minMargin > 0) {
+    for (const { snapshot, p } of lines) {
+      if (!snapshot) continue;
+      const net = Math.floor(p.price * (subtotal - discount) / subtotal);
+      requireState(!snapshot.partial && net > 0 &&
+        (net - snapshot.cost) * 100 >= net * mia.config.minMargin,
+        "Esta combinación no está disponible con los precios y descuentos actuales.");
+    }
   }
   if (web) requireState(subtotal - discount >= (s.minimumWeb ?? 0), "No se alcanza el pedido mínimo después del descuento.");
   const total = subtotal + fee - discount;
@@ -246,7 +278,14 @@ async function reserveStock(
 ) {
   // Dough flour was charged to the batch when it was mixed.
   const needs = await d.query<{ id: string; need: string; enough: boolean }>(
-    `select ri.ingredient_id as id,sum(ri.base_quantity*i.quantity) as need,sum(ri.base_quantity*i.quantity)<=s.free as enough from order_items i cross join lateral pl_line_recipe(i.product_id,i.removed,i.cheese is not distinct from 'swap') ri join (${stockSQL}) s on s.id=ri.ingredient_id where i.order_id=$1 and (not $2::boolean or ri.category<>'masa') group by ri.ingredient_id,s.free`,
+    `select ri.ingredient_id as id,sum(ri.base_quantity*i.quantity) as need,sum(ri.base_quantity*i.quantity)<=s.free as enough from order_items i
+       cross join lateral (
+         select r.ingredient_id,r.base_quantity,r.category from pl_line_recipe(i.product_id,i.removed,i.cheese is not distinct from 'swap') r
+           where i.mia is null
+         union all
+         select m."ingredientId",m.quantity,m.category from jsonb_to_recordset(i.mia->'items')
+           as m("ingredientId" uuid,quantity numeric,category text)
+       ) ri join (${stockSQL}) s on s.id=ri.ingredient_id where i.order_id=$1 and (not $2::boolean or ri.category<>'masa') group by ri.ingredient_id,s.free`,
     [orderId, s.limitDough],
   );
   for (const n of needs) {
@@ -290,10 +329,10 @@ export async function renewPaymentReservation(d: DB, orderId: string) {
   );
   requireState(o, "La reserva venció o ya fue procesada.");
   const items = await d.query<
-    CheckoutInput["items"][number] & { unitPrice: number }
+    CheckoutInput["items"][number] & { unitPrice: number; version: string | null }
   >(
     `select product_id as "productId",quantity,removed,note,case when cheese='swap' then 'vegan' end as cheese,
-      unit_price as "unitPrice" from order_items where order_id=$1 order by id`,
+      mia->'selection' as mia,mia->>'version' as version,unit_price as "unitPrice" from order_items where order_id=$1 order by id`,
     [orderId],
   );
   const q = await quote(
@@ -306,7 +345,8 @@ export async function renewPaymentReservation(d: DB, orderId: string) {
       q.subtotal === o.subtotal &&
       q.discount === o.discount &&
       q.lines.every(
-        ({ p, supplement }, i) => p.price + supplement === items[i].unitPrice,
+        ({ p, supplement, snapshot }, i) => p.price + supplement === items[i].unitPrice &&
+          (snapshot?.version ?? null) === items[i].version,
       ),
     "Cambió el desglose del pedido. Vuelve al carrito.",
   );
@@ -320,16 +360,16 @@ export async function writeOrderItems(
   d: DB, orderId: string, { lines, quantity, s }: Pick<Awaited<ReturnType<typeof quote>>, "lines" | "quantity" | "s">,
   prices?: number[],
 ) {
-  for (const [index, { x, p, c, supplement }] of lines.entries()) {
-    const adjusted = (
-      await d.query<{ cost: number | null; partial: number }>(
+  for (const [index, { x, p, c, supplement, snapshot }] of lines.entries()) {
+    const adjusted = snapshot
+      ? { cost: snapshot.partial ? null : snapshot.cost, partial: snapshot.cost }
+      : (await d.query<{ cost: number | null; partial: number }>(
         `select case when $3::boolean and count(*)=count(i.unit_cost) then coalesce(round(sum(ri.base_quantity*i.unit_cost)),0)::int end cost, coalesce(round(sum(ri.base_quantity*i.unit_cost)),0)::int partial
     from pl_line_recipe($1,$2::text[],$4) ri join ingredients i on i.id=ri.ingredient_id`,
         [p.id, arr(x.removed), c?.cost != null, !!x.cheese],
-      )
-    )[0];
+      ))[0];
     const row = await d.query<{ id: string }>(
-      `insert into order_items(order_id,product_id,name,image,unit_price,unit_cost,partial_cost,quantity,removed,note,cheese,cheese_supplement) values($1,$2,$3,$4,$5,$6,$7,$8,$9::text[],$10,$11,$12) returning id`,
+      `insert into order_items(order_id,product_id,name,image,unit_price,unit_cost,partial_cost,quantity,removed,note,cheese,cheese_supplement,mia) values($1,$2,$3,$4,$5,$6,$7,$8,$9::text[],$10,$11,$12,$13::text::jsonb) returning id`,
       [
         orderId,
         p.id,
@@ -343,6 +383,7 @@ export async function writeOrderItems(
         x.note,
         x.cheese ? "swap" : p.cheeseMode === "native" ? "native" : null,
         supplement,
+        snapshot ? JSON.stringify(snapshot) : null,
       ],
     );
     await d.query(

@@ -1,4 +1,5 @@
 "use client";
+import { MiaRecipe } from "./MiaRecipe";
 import { Fragment, useEffect, useState } from "react";
 import {
   Activity,
@@ -628,7 +629,7 @@ function Orders({ data, hasTestKitchen, canEditIncome, mutate }: { canEditIncome
   const orders = data.orders.filter(
     (o) =>
       (!filter || o.status === filter) &&
-      [o.name, o.phone, o.uber?.code || "", o.externalPos?.folio || "", orderNo(o.number)].some((x) =>
+      [o.name, o.phone, o.uber?.code || "", o.externalPos?.folio || "", orderNo(o.number), ...o.units.map(u => u.name)].some((x) =>
         x.toLowerCase().includes(search.toLowerCase()),
       ),
   );
@@ -646,7 +647,7 @@ function Orders({ data, hasTestKitchen, canEditIncome, mutate }: { canEditIncome
     >
       <div className="op-tools">
         <input
-          placeholder="Buscar por número, folio o cliente"
+          placeholder="Buscar por número, folio, cliente o pizza"
           aria-label="Buscar pedidos"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
@@ -701,15 +702,18 @@ function Orders({ data, hasTestKitchen, canEditIncome, mutate }: { canEditIncome
               )}
               {o.notes && <p>{o.notes}</p>}
               {o.units.map((u) => (
-                <p key={u.id}>
-                  <Pizza size={15} /> {u.name}{" "}
-                  {u.cheese &&
-                    (u.cheese === "swap"
-                      ? " · Queso vegano +" + money(u.cheeseSupplement ?? 0)
-                      : " · Queso vegano incluido")}{" "}
-                  {u.removed.length ? "· Sin " + u.removed.join(", ") : ""}{" "}
-                  {u.note && "· " + u.note}
-                </p>
+                <Fragment key={u.id}>
+                  <p>
+                    <Pizza size={15} /> {u.name}{" "}
+                    {u.cheese &&
+                      (u.cheese === "swap"
+                        ? " · Queso vegano +" + money(u.cheeseSupplement ?? 0)
+                        : " · Queso vegano incluido")}{" "}
+                    {u.removed.length ? "· Sin " + u.removed.join(", ") : ""}{" "}
+                    {u.note && "· " + u.note}
+                  </p>
+                  {u.mia && <MiaRecipe unit={u} />}
+                </Fragment>
               ))}
             </div>
           </details>

@@ -184,10 +184,13 @@ export function TrackingView({
                 {financialStatus[order.paymentStatus] || order.paymentStatus}
               </strong>
               {order.products.map((p, i) => (
-                <p key={i}>
+                <p key={i} className="wrap-anywhere">
                   {p.quantity} × {p.name}
                   {p.cheese ? " · Queso vegano" : ""}
                   {p.note && " · " + p.note}
+                  {p.mia?.map(({ side, title, text }) => (
+                    <small key={side} className="block"><b>{title}</b> · {text}</small>
+                  ))}
                 </p>
               ))}
               {order.address && <p>Entrega en {order.address}</p>}

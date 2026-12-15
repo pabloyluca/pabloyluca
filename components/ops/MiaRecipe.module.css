@@ -1,0 +1,37 @@
+.recipe {
+  display: grid;
+  gap: 8px;
+  margin-block: 10px;
+  font-size: 14px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.fresh, .bake {
+  background: #fffdf8;
+  border: 1px solid var(--op-line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.heading {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 5px 8px;
+  color: #733317;
+  background: #fce8be;
+}
+.heading span { margin-left: auto; }
+.fresh .heading { color: var(--op-dark); background: #e5eed4; }
+.group { padding: 5px 8px; }
+.group + .group { border-top: 1px dashed #c9c4af; }
+.region {
+  display: block;
+  text-transform: uppercase;
+  color: var(--op-green);
+  font-size: 12px;
+  letter-spacing: .04em;
+}
+.item { display: flex; justify-content: space-between; gap: 8px; padding-block: 1px; }
+.item b { white-space: nowrap; }
+.swap { display: block; color: #8a241b; }
