@@ -27,7 +27,7 @@ test("cocina sincronizada y administración fuera de turno", async ({ page, brow
     await page.goto("/admin?section=finance", { waitUntil: "domcontentloaded" });
     await Promise.all([
       customer.waitForResponse(r => r.url().endsWith("/api/menu")),
-      customer.goto("/", { waitUntil: "domcontentloaded" }),
+      customer.goto("/pizza-mia", { waitUntil: "domcontentloaded" }),
     ]);
     const badge = customer.locator(".pl-badge");
     const add = customer.getByRole("button", { name: "Agregar Pepperoni", exact: true });

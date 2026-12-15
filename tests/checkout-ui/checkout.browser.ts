@@ -28,7 +28,7 @@ test("invitado, Aqua, recuperación privada y eliminación en móvil", async ({ 
   });
   await page.setViewportSize({width: 390, height: 844});
   const start = async () => {
-    await page.goto("/");
+    await page.goto("/pizza-mia");
     await page.getByRole("button", {name:"Personalizar Pepperoni", exact:true}).click();
     await page.getByRole("button", {name:/Agregar al carrito/}).click();
     await page.locator(".pl-float-cart").click();

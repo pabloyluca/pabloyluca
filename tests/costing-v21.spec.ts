@@ -9,7 +9,7 @@ test("fichas candidatas, catálogo y margen de Salmone en la administración", a
   if (new URL(baseURL!).hostname !== "127.0.0.1")
     throw Error("Usar el sandbox local.");
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("/");
+  await page.goto("/pizza-mia");
   const photos = page.locator("#menu .pl-product img, #le-dolci .pl-product img");
   await expect(photos).toHaveCount(12);
   await expect(page.locator("#le-dolci .pl-product img")).toHaveCount(1);

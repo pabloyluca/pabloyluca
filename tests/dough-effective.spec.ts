@@ -85,7 +85,7 @@ test("Masa física y vendible en inventario, Overview, POS y tienda", async ({
   );
   const pos = await page.context().newPage();
   await pos.goto("/admin?section=pos");
-  await customer.goto("/");
+  await customer.goto("/pizza-mia");
   const pepperoni = (p: typeof page) =>
     p.getByRole("button", { name: "Agregar Pepperoni", exact: true });
   await page.locator(".op-kitchenswitch").click();

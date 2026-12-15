@@ -66,7 +66,7 @@ export default async function PaymentPage({ params }: { params: Promise<{ token:
   return (
     <main className="pl-store pl-track pl-payment">
       <header>
-        <a href="/" aria-label="Pablo & Luca · Menú">
+        <a href="/pizza-mia" aria-label="Pablo & Luca · Menú">
           <img src="/media/logo-transparente.webp" alt="Pablo & Luca" fetchPriority="high" width="128" height="73" />
         </a>
       </header>

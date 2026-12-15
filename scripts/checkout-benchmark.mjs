@@ -73,7 +73,7 @@ try {
           for (const entry of list.getEntries()) if (!entry.hadRecentInput) window.cls += entry.value;
         }).observe({type:"layout-shift", buffered:true});
       });
-      for (const [route,url] of [["menu","/"],["pago",paymentUrl]]) {
+      for (const [route,url] of [["menu","/pizza-mia"],["pago",paymentUrl]]) {
         await page.goto(url);
         await page.locator(route === "menu" ? ".pl-badge" : ".pl-test-pay").waitFor();
         await page.evaluate(() => document.fonts.ready);

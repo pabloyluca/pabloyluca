@@ -142,12 +142,12 @@ export function TrackingView({
     <main className="pl-store pl-track">
       <Live audience="public" />
       <header>
-        <a href="/">
+        <a href="/pizza-mia">
           <img src="/media/logo-transparente.webp" alt="Pablo & Luca" />
         </a>
       </header>
       <section className="pl-track-card">
-        <a className="pl-back" href="/">
+        <a className="pl-back" href="/pizza-mia">
           <ArrowLeft size={16} />
           Volver al menú
         </a>

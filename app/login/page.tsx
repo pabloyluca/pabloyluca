@@ -42,7 +42,7 @@ export default async function Login({
           <button>Entrar</button>
         </form>
         </>}
-        <Link href="/">Volver a la tienda</Link>
+        <Link href="/pizza-mia">Volver a la tienda</Link>
       </main>
     </div>
   );

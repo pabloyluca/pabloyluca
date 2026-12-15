@@ -18,7 +18,7 @@ test("Mare e Monte conserva identidad y sincroniza catálogo, carrito, checkout 
   expect((await ops("product.publishMareEMonte", { confirm: "Mare e Monte" })).ok()).toBe(true);
   expect((await ops("settings.save", { open: true, pickup: true })).ok()).toBe(true);
   try {
-    await page.goto("/");
+    await page.goto("/pizza-mia");
     const photo = page.getByRole("img", { name: "Mare e Monte", exact: true });
     await photo.scrollIntoViewIfNeeded();
     await expect.poll(() => photo.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBe(840);

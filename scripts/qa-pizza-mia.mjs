@@ -94,7 +94,7 @@ try {
         quality: 91,
       });
     };
-    await page.goto("/");
+    await page.goto("/pizza-mia");
     await expect(page.locator(".mia-pizza")).toBeVisible();
     await snap("landing");
     for (const selector of [".mia-option", ".mia-add"]) {
@@ -211,7 +211,7 @@ try {
       await click("Copiar enlace");
       await expect(page.getByText("Enlace copiado.")).toBeVisible();
       const url = await page.evaluate(() => navigator.clipboard.readText());
-      expect(url).toBe(baseURL + "/#mia-1-serrano11.salmon21");
+      expect(url).toBe(baseURL + "/pizza-mia#mia-1-serrano11.salmon21");
       const other = await browser.newPage();
       await other.goto(url);
       await expect(other.locator(".mia-total")).toContainText(cents(split));

@@ -179,7 +179,7 @@ export function Admin({ sandbox, hasTestKitchen, showGateway, isAdmin }: { isAdm
       )}
       <aside className={"op-sidebar" + (mobile ? " opened" : "")}>
         <div className="op-sidebrand">
-          <a href="/" aria-label="Pablo & Luca · Tienda">
+          <a href="/pizza-mia" aria-label="Pablo & Luca · Tienda">
             <img src="/media/logo-claro.webp" alt="Pablo & Luca" />
           </a>
           <button
@@ -225,7 +225,7 @@ export function Admin({ sandbox, hasTestKitchen, showGateway, isAdmin }: { isAdm
           alt=""
         />
         <div className="op-sidefoot">
-          <a href="/" title="Ver tienda">
+          <a href="/pizza-mia" title="Ver tienda">
             <ExternalLink size={17} />
             <span>Ver tienda</span>
           </a>

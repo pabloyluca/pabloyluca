@@ -245,7 +245,7 @@ export function Storefront({
             <MenuIcon />
           </button>
           <a
-            href="#inicio"
+            href="/"
             className="pl-brand"
             aria-label="Pablo y Luca, inicio"
           >

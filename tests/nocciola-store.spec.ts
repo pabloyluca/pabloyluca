@@ -37,7 +37,7 @@ test("Le Dolci · catálogo, bloqueo HTTP, oferta al checkout y activación manu
     expect((await read()).orders.length).toBe(initial.orders.length);
     for (const [width,height] of [[1440,960],[390,844],[320,640]]) {
       await page.setViewportSize({width,height});
-      await page.goto("/#le-dolci");
+      await page.goto("/pizza-mia#le-dolci");
       const section = page.locator("#menu .pl-grid + #le-dolci");
       await expect(section.getByRole("heading", {name:"Le Dolci"})).toBeVisible();
       for (const value of ["Nuestras pizzas dulces","La Nocciola","$149 MXN","NUEVA","AGOTADA","25 cm",product.description])
@@ -68,7 +68,7 @@ test("Le Dolci · catálogo, bloqueo HTTP, oferta al checkout y activación manu
     expect((await read()).products.find(p => p.id === product.id)?.available).toBe(false);
     const activate = () => change("product.save",{...product,available:true,confirmStock:true,price:15500});
     await activate();
-    await page.goto("/");
+    await page.goto("/pizza-mia");
     const upsell = await enterCheckout(page);
     await expect(upsell.locator("img")).toHaveAttribute("src",product.image);
     const delivery = page.getByRole("dialog",{name:"Entrega y pago"});

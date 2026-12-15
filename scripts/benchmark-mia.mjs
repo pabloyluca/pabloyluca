@@ -35,7 +35,7 @@ try {
           new PerformanceObserver(e=>e.getEntries().forEach(i=>{if(!i.hadRecentInput)perf.cls+=i.value;})).observe({type:"layout-shift",buffered:true});
           new PerformanceObserver(e=>e.getEntries().forEach(i=>{if(i.interactionId) perf.interactions.push(i.duration);})).observe({type:"event",durationThreshold:16,buffered:true});
         });
-        await page.goto(pages[version],{timeout:60000});
+        await page.goto(pages[version] + (version === "despues" ? "/pizza-mia" : "/"),{timeout:60000});
         await page.waitForTimeout(800);
         const nav=await page.evaluate(()=>{
           const list=[...performance.getEntriesByType("resource"),...performance.getEntriesByType("navigation")];

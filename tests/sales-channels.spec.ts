@@ -58,7 +58,7 @@ test("el CMS persiste y publica canales independientes de la cocina", async ({
     await uber.getByRole("button", { name: "Subir Uber Eats" }).click();
     await staff.getByRole("button", { name: "Guardar canales" }).click();
     await expect(staff.getByText("Canales guardados.")).toBeVisible();
-    await page.goto("/");
+    await page.goto("/pizza-mia");
     await expect(page.getByText("Prueba de publicación")).toBeVisible();
     await expect(page.locator("#direct-heading strong")).toHaveText("15.87%");
     await expect(page.locator(".pl-partner")).toHaveCount(2);
@@ -114,7 +114,7 @@ test("una sola plataforma queda centrada en móvil y escritorio", async ({ page,
     for (const toggle of toggles) await toggle.uncheck();
     await save();
     await expect(page.getByText("Canales guardados.")).toBeVisible();
-    await store.goto("/");
+    await store.goto("/pizza-mia");
     await expect(store.locator(".pl-partner")).toHaveCount(1);
     for (const width of [390, 1440]) {
       await store.setViewportSize({ width, height: 900 });

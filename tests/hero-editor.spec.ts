@@ -10,7 +10,7 @@ test("la portada conserva la composición y permite guardar, publicar y restaura
   const evidence = process.env.PL_HERO_SCREENSHOTS || testInfo.outputPath("capturas");
   await mkdir(evidence, { recursive: true });
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("/");
+  await page.goto("/pizza-mia");
   const hero = page.getByRole("region", { name: "Portada de Pablo & Luca" });
   const menu = () => page.request.get("/api/menu").then(r => r.json());
   const original = await menu();

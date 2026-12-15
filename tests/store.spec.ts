@@ -15,7 +15,7 @@ test(`un pago sandbox con ${pizza} crea tres unidades y conserva sus cronómetro
     throw Error(
       "El recorrido de cobro requiere la instancia sandbox local de QA.",
     );
-  await page.goto("/");
+  await page.goto("/pizza-mia");
   await expect(page.getByText("Sandbox · pedidos de prueba")).toBeVisible();
   const owner = await request.post("/api/auth/login", {
     form: {
@@ -210,7 +210,7 @@ test(`un pago sandbox con ${pizza} crea tres unidades y conserva sus cronómetro
     expect(
       finalAdmin.sales.find((s) => s.units === 3 && s.gross === 54700),
     ).toBeTruthy();
-    await page.goto("/");
+    await page.goto("/pizza-mia");
     await expect(
       page.getByRole("button", { name: "Carrito (0)", exact: true }),
     ).toBeVisible();
@@ -238,7 +238,7 @@ test("móvil conserva la personalización, permite editar y muestra la cobertura
   try {
     expect((await setOpen(true)).ok()).toBe(true);
     await page.setViewportSize({ width: 320, height: 740 });
-    await page.goto("/");
+    await page.goto("/pizza-mia");
     await expect(
       page.getByRole("heading", { name: "Nuestro Menú" }),
     ).toBeVisible();
@@ -315,7 +315,7 @@ test("un pago rechazado conserva la selección y libera el intento para repetirl
   page,
   request,
 }) => {
-  await page.goto("/");
+  await page.goto("/pizza-mia");
   await expect(page.getByText("Sandbox · pedidos de prueba")).toBeVisible();
   await request.post("/api/auth/login", {
     form: {

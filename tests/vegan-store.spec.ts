@@ -65,7 +65,7 @@ test("fotografía del CMS y pedido mixto de queso desde móvil hasta cocina", as
     }
     await change("settings.save", { open: false, pickup: true });
     await page.setViewportSize({ width: 1440, height: 1000 });
-    await page.goto("/");
+    await page.goto("/pizza-mia");
     await expect(page.locator(".pl-product")).toHaveCount(12);
     await expect(page.locator("#le-dolci .pl-product")).toHaveCount(1);
     await expect(page.getByText("VEGANA", { exact: true })).toBeVisible();

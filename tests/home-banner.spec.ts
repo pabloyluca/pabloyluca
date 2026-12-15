@@ -29,7 +29,7 @@ test("el CMS publica y oculta la franja debajo de la portada", async ({
       const response = staff.waitForResponse("**/api/ops");
       await staff.getByRole("button", { name: "Guardar cambios" }).click();
       expect((await response).ok()).toBeTruthy();
-      await page.goto("/");
+      await page.goto("/pizza-mia");
     };
     await save(message);
     const banner = page.locator(".campaign-hero + .pl-banner");

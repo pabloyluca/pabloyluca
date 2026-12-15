@@ -65,7 +65,7 @@ test("Cocina, administración, Brick y pedido pagado", async ({
     });
     await Promise.all([
       customer.waitForResponse((r) => r.url().endsWith("/api/menu")),
-      customer.goto("/", { waitUntil: "domcontentloaded" }),
+      customer.goto("/pizza-mia", { waitUntil: "domcontentloaded" }),
     ]);
     const badge = customer.locator(".pl-badge");
     const add = customer.getByRole("button", {
@@ -217,7 +217,7 @@ test("Cocina, administración, Brick y pedido pagado", async ({
       state.ingredients.find((i) => i.id === item.ingredientId)!.stock;
     expect(stock(paid)).toBeCloseTo(stock(closed) - item.quantity);
     await sandboxLabels(request).verify(1);
-    await customer.goto("/");
+    await customer.goto("/pizza-mia");
     await expect(add).toBeEnabled();
     await expect(toggle).toContainText("Cocina abierta");
     await toggle.click();

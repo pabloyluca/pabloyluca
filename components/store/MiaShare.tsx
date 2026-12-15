@@ -96,7 +96,7 @@ export default function MiaShare({
 }) {
   const [image, setImage] = useState<{ file: File; src: string }>();
   const [message, setMessage] = useState("");
-  const url = location.origin + "/" + shareHash(selection);
+  const url = location.origin + "/pizza-mia" + shareHash(selection);
   useEffect(() => {
     let active = true,
       src = "";
