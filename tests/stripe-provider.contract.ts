@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import Stripe from "stripe";
 import { db } from "../lib/db";
 import { checkout, kitchenData, mutate, tracking } from "../lib/domain";
-import { checkAccount, clientFor, publicMethods, stripeConfig } from "../lib/integrations/stripe-config";
+import { checkAccount, clientFor, publicMethods, stripeAccess, stripeConfig, stripeRelease } from "../lib/integrations/stripe-config";
 import { lookupIntent, paymentFromEvent, submitWallet, syncIntent } from "../lib/integrations/stripe-payments";
 import { verifyWebhook } from "../lib/integrations/stripe-protocol";
 
@@ -154,6 +154,60 @@ test("Stripe SDK · cuenta MX, dominio, ambiente y métodos efectivos", async ()
   });
 });
 
+test("el piloto caduca, comprueba el usuario y sólo habilita Apple Pay", async () => {
+  const staffId = randomUUID();
+  const user = async () => ({ role: "OWNER" as const, id: staffId });
+  const future = new Date(Date.now()+60000).toISOString().split(".")[0]+"Z";
+  const setting = "pilot:"+staffId+":";
+  try {
+    for (const expiry of ["", "invalid", "2000-01-01T00:00:00Z", "2100-02-31T00:00:00Z"]) {
+      process.env.ENABLE_STRIPE_LIVE = setting + expiry;
+      assert.equal(stripeRelease().mode, "off");
+      assert.throws(() => stripeConfig(true));
+      assert.equal(stripeConfig().live, false); // Las notificaciones siguen habilitadas.
+    }
+    process.env.ENABLE_STRIPE_LIVE = setting + future;
+    assert.equal((await publicMethods(flags,cfg.origin)).stripe, null);
+    assert.equal(await stripeAccess(async () => { throw Error(); }), false);
+    assert.equal(await stripeAccess(async () => ({ role:"KITCHEN", id:staffId })), false);
+    assert.equal(await stripeAccess(async () => ({ role:"ADMIN", id:randomUUID() })), false);
+    assert.equal(await stripeAccess(async () => ({ role:"ADMIN", id:staffId })), true);
+    assert.equal(await stripeAccess(user,"google_pay"), false);
+    assert.equal(await stripeAccess(user,"link"), false);
+    assert.deepEqual(await publicMethods(flags,cfg.origin,user), {
+      brick:true, stripe:{ publicKey:cfg.publicKey, apple_pay:true, google_pay:false, link:false },
+    });
+    assert.equal((await publicMethods({...flags,apple_pay:false},cfg.origin,user)).stripe,null);
+  } finally { process.env.ENABLE_STRIPE_LIVE = "false"; }
+});
+
+test("rechaza TEST en producción, LIVE en Preview y mezclas de claves", () => {
+  const saved = { ...process.env };
+  try {
+    process.env.VERCEL_ENV = "production";
+    assert.throws(() => stripeConfig());
+    process.env.VERCEL_ENV = "preview";
+    process.env.STRIPE_TEST_PUBLIC_KEY = "pk_live_" + id();
+    assert.throws(() => stripeConfig());
+    Object.assign(process.env, {
+      COMMERCE_MODE:"catalog-cms", STRIPE_LIVE_ACCOUNT_ID:"acct_"+id(),
+      STRIPE_LIVE_PUBLIC_KEY:"pk_live_"+id(), STRIPE_LIVE_SECRET_KEY:"rk_live_"+id(),
+      STRIPE_LIVE_WEBHOOK_SECRET:"whsec_"+id(), ENABLE_REAL_PAYMENTS:"true",
+    });
+    assert.throws(() => stripeConfig());
+    process.env.VERCEL_ENV = "production";
+    assert.throws(() => stripeConfig(true));
+    assert.equal(stripeConfig().live, true);
+    process.env.ENABLE_STRIPE_LIVE = "pilot:"+randomUUID()+":2099-11-10T12:00:00Z";
+    assert.equal(stripeConfig(true).domain,"www.pabloyluca.com");
+    process.env.STRIPE_LIVE_SECRET_KEY = "rk_test_"+id();
+    assert.throws(() => stripeConfig());
+  } finally {
+    for (const key of Object.keys(process.env)) if (!(key in saved)) delete process.env[key];
+    Object.assign(process.env,saved);
+  }
+});
+
 function signed(payload: string, timestamp = now()) {
   return client.webhooks.generateTestHeaderString({ payload, timestamp, secret: cfg.signing });
 }
@@ -247,9 +301,36 @@ test("Stripe SDK y PGlite · disputa y contracargo asociados al cargo original",
   pi.latest_charge.disputed = true;
   assert.equal((await notification(message(pi.id, "charge.dispute.created")))?.status, "review");
   assert.equal((await tracking(o.token))?.paymentStatus, "disputed");
+  // Una lectura retrasada repite exactamente el recurso inicial ya contabilizado.
+  pi.latest_charge.disputed = false;
+  assert.equal((await notification(message(pi.id)))?.status, "review");
+  assert.equal((await tracking(o.token))?.paymentStatus, "disputed");
+  pi.latest_charge.disputed = true;
   disputeStatus = "lost";
   await notification(message(pi.id, "charge.dispute.closed"));
   assert.equal((await tracking(o.token))?.paymentStatus, "charged_back");
+  assert.deepEqual(await totals(o.id), effects);
+});
+
+test("Stripe SDK y PGlite · reintento firmado tras lecturas fuera de orden, sin doble venta", async () => {
+  const d = await db(), o = await order();
+  nextStatus = "processing";
+  assert.equal((await submitWallet(o.token, "apple_pay", "ctoken_apple_pay", cfg.origin)).status, "pending");
+  const pi = [...intents.values()].find(i => i.metadata.pl_order === o.id)!;
+  const paid = message(pi.id);
+  pi.status = "succeeded";
+  // Adelantar la lectura guardada reproduce el desfase sin temporizadores ni red.
+  await d.query("update payments set updated_at=now()+interval '1 minute' where id=$1", [pi.id]);
+  await assert.rejects(notification(paid), { status: 503 });
+  assert.deepEqual(await totals(o.id), { sales: 0, movements: 0, labels: 0 });
+  assert.equal((await tracking(o.token))?.paymentStatus, "processing");
+  await d.query("update payments set updated_at=now()-interval '1 minute' where id=$1", [pi.id]);
+  assert.equal((await notification(paid))?.status, "approved");
+  const effects = await totals(o.id);
+  assert.equal(effects.sales, 1);
+  assert.equal(effects.labels, 1);
+  assert.ok(Number(effects.movements) > 0);
+  assert.equal((await notification(paid))?.status, "approved");
   assert.deepEqual(await totals(o.id), effects);
 });
 

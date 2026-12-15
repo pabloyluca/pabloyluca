@@ -78,10 +78,21 @@ test("control de pagos móvil · cifras simuladas, abonos pendientes y revisión
       { provider: "stripe", method: "google_pay", device: "android", count: 3, gross: 90000, refunded: 0, fee: null, net: null },
     ];
     data.reviews = [{ number: "303", reason: "Aprobación tardía", provider: "stripe" }];
+    data.transactions = [{ number: 304, paid: "2026-12-15T19:00:00Z", provider: "stripe", method: "apple_pay",
+      gross: 13900, fee: null, net: null, refunded: 0, reconciliation: "Desglose pendiente" }];
+    data.brickRequired = true;
     await route.fulfill({ response, json: data });
   });
   await page.goto(settings);
   await expect(page.getByText(/Pedido #303 · Stripe · Aprobación tardía/)).toBeVisible();
+  await expect(page.getByLabel("Tarjeta con Mercado Pago Brick")).toBeDisabled();
+  await page.getByText("Transacciones web por folio", {exact:true}).click();
+  const payments = page.getByRole("region", {name:"Transacciones web por folio"});
+  await expect(payments.getByRole("rowheader", {name:"#0304"})).toBeVisible();
+  await expect(payments).toContainText("Apple Pay");
+  await expect(payments).toContainText("Desglose pendiente");
+  await expect(payments.getByText("Pendiente", {exact:true})).toHaveCount(2);
+  expect(await payments.evaluate(element => element.getBoundingClientRect().right <= innerWidth)).toBeTruthy();
   await page.getByText("Conversión y ventas · Últimos 30 días").click();
   const table = page.getByRole("region", { name: "Ventas por método y dispositivo" });
   await expect(page.getByText("60 %", { exact: true })).toBeVisible();

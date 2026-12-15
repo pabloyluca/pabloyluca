@@ -107,18 +107,22 @@ test("contrato de eventos de Express Checkout sin dibujar botones ni autorizar p
     data:{name:"Invitado",phone:"9980000000",mode:"pickup",items:[{productId:product.id,quantity:1}]},
   });
   const {paymentUrl, token, total} = await order.json();
-  let sent = 0;
-  await page.route("**/api/pagos/express", async route => {
-    if (route.request().method() === "GET")
-      return route.fulfill({json:{brick:true,stripe:{...flags,publicKey:"test-double-only"}}});
-    expect(route.request().postDataJSON()).toEqual({token,method:"apple_pay",confirmationToken:"ctoken_test_double"});
-    sent++;
-    return route.fulfill({json:{status:"failed"}});
-  });
+  const sent: unknown[] = [];
+  await page.exposeFunction("qaSubmit", (data: unknown) => { sent.push(data); });
+  await page.route("**/api/pagos/express", route =>
+    route.fulfill({json:{brick:true,stripe:{...flags,publicKey:"test-double-only"}}}));
   // Transporte local para comprobar el contrato del SDK. No se dibujan marcas ni botones de wallets.
   await page.route("https://js.stripe.com/**", route => route.fulfill({
     contentType:"text/javascript",
     body:`
+      // WebKit puede omitir la segunda intercepción de una misma URL. El contrato
+      // HTTP completo, incluida la firma, se comprueba en pilot.browser.ts.
+      const originalFetch = window.fetch;
+      window.fetch = async (path, init) => {
+        if (path !== "/api/pagos/express" || init?.method !== "POST") return originalFetch(path, init);
+        await window.qaSubmit(JSON.parse(init.body));
+        return Response.json({status:"failed"});
+      };
       window.Stripe = () => ({
         elements(settings) {
           return {
@@ -149,6 +153,7 @@ test("contrato de eventos de Express Checkout sin dibujar botones ni autorizar p
   await expect(page.getByRole("heading",{name:"Pago express"})).toBeVisible();
   const config = JSON.parse((await page.locator("[data-contract]").getAttribute("data-contract"))!);
   expect(config.kind).toBe("expressCheckout");
+  expect(config.options.paymentMethodOrder[0]).toBe("apple_pay");
   expect(config.settings).toMatchObject({ currency:"mxn", amount:total });
   expect(config.options.paymentMethods).toMatchObject({applePay:"auto",googlePay:"never",link:"never"});
   const signal = async (event: string) => page.evaluate(e => window.dispatchEvent(new Event(e)),event);
@@ -156,11 +161,11 @@ test("contrato de eventos de Express Checkout sin dibujar botones ni autorizar p
   await expect(page.locator(".pl-card-choice")).toBeDisabled();
   await signal("qa-close");
   await expect(page.locator(".pl-card-choice")).toBeEnabled();
-  expect(sent).toBe(0);
+  expect(sent).toHaveLength(0);
   await signal("qa-start");
   await page.evaluate(() => { for (let n=0; n<2; n++) window.dispatchEvent(new Event("qa-submit")); });
   await expect(page.locator(".pl-methods").getByRole("alert")).toContainText("No se completó");
-  expect(sent).toBe(1);
+  expect(sent).toEqual([{token,method:"apple_pay",confirmationToken:"ctoken_test_double"}]);
   await signal("qa-off");
   await expect(page.locator(".pl-wallet")).toHaveCount(0);
   await expect(page.locator(".pl-test-pay")).toBeVisible();

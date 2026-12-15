@@ -46,11 +46,19 @@ export async function syncIntent(client: Stripe, cfg: StripeConfig, id: string, 
     const dispute = charge?.disputed ? (await client.disputes.list({ charge: charge.id, limit: 1 })).data[0] : undefined;
     const event = stripeSnapshot(pi, a.method, cfg.live, updatedAt, dispute);
     const result = await applyPayment(event);
-    await d.query("update stripe_attempts set checked_at=now(),error=null where id=$1", [ref]);
-    if (result.status === "review" || event.status === "disputed") return { status: "review" };
-    if (event.status === "approved" && !result.stale && result.status !== "cancelled") return { status: "approved" };
-    if (["refunded","charged_back","cancelled"].includes(event.status)) return { status: "failed" };
-    if (pi.status === "requires_action" && pi.client_secret && !a.expired && !result.stale)
+    // Un evento duplicado puede corresponder a una aprobación anterior a una disputa.
+    // Confirmar que el pedido sigue liquidado por este mismo Intent.
+    const [current] = await d.query<{ status: string; settled: boolean }>(
+      `update stripe_attempts a set checked_at=now(),error=null from orders o
+       where a.id=$1 and o.id=a.order_id
+       returning a.status, (a.payment_id=$2 and o.settled_payment_id=$2 and o.paid_at is not null
+         and o.payment_status in ('approved','partial_refund') and o.status not in ('cancelled','review')) settled`,
+      [ref, id]);
+    if (result.status === "review" || current?.status === "disputed") return { status: "review" };
+    if (event.status === "approved" && !result.stale && current?.status === "approved" && current.settled)
+      return { status: "approved" };
+    if (current && ["refunded","charged_back","cancelled"].includes(current.status)) return { status: "failed" };
+    if (pi.status === "requires_action" && pi.client_secret && !a.expired && !result.stale && current?.status === "processing")
       return { status: "action", clientSecret: pi.client_secret };
     return { status: "pending" };
   } catch (error) { await markPending(ref); throw error; }

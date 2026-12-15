@@ -62,6 +62,25 @@ test("dos envíos concurrentes eligen un solo proveedor y una sola reserva", asy
   assert.equal((await tally(o.id)).sales, 0);
 });
 
+test("una respuesta Stripe tardía no consume el identificador que necesita la conciliación", async () => {
+  const d = await db();
+  const o = await newOrder();
+  const a = await beginStripeAttempt(o.token, "apple_pay");
+  const t = Date.now();
+  const paid = event(a, { updatedAt: new Date(t - 2000).toISOString() });
+  await applyPayment(event(a, { status: "processing", updatedAt: new Date(t - 1000).toISOString() }));
+  const reserved = await tally(o.id);
+  await assert.rejects(applyPayment(paid), { status: 503 });
+  assert.deepEqual(await d.query("select id from payment_events where id=$1", [paid.eventId]), []);
+  assert.deepEqual(await tally(o.id), reserved);
+  assert.equal((await tracking(o.token))?.paymentStatus, "processing");
+  await assert.rejects(d.query("insert into mp_attempts(order_id) values($1)", [o.id]), /express en curso/);
+  const repeated = { ...paid, updatedAt: new Date(t).toISOString() };
+  assert.equal((await applyPayment(repeated)).status, "confirmed");
+  assert.equal((await applyPayment(repeated)).duplicate, true);
+  assert.deepEqual(await tally(o.id), { sales: 1, labels: 1, movements: reserved.held, held: 0 });
+});
+
 test("dos pizzas liquidadas una vez, comisión diferida, disputa y reembolso sin reponer insumos", async () => {
   const d = await db();
   const o = await checkout({ ...input, items: [{ ...input.items[0], quantity: 2 }] }, randomUUID());

@@ -1,5 +1,7 @@
 # PL-SOT-CHECKOUT-002 · Compra de invitado y pago express
 
+**Seguimiento del 15 de diciembre de 2026.** La versión publicada se verificó en `6b250d6`. La [fase II de Apple Pay](PL-SOT-CHECKOUT-002-PHASE-II.md) documenta el estado actual, las pruebas aisladas, la cuenta pendiente y el piloto aún sin desplegar. Se conserva debajo el registro de la entrega original.
+
 **15 de diciembre de 2026 · Pablo & Luca · México · MXN · Candidato local para QA.**
 
 Mercado Pago conserva la venta directa. El propietario decidió dejar Stripe pendiente. El código puede ofrecer Apple Pay, Google Pay y Link en sesiones elegibles cuando se habiliten los requisitos del proveedor. La configuración inicial deja los tres apagados. La aceptación en teléfono, el tiempo de 15 segundos y la impresión física siguen pendientes. Esta entrega no habilita cobros reales, automatizaciones de despliegue ni cambios en los servicios remotos.

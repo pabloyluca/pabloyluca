@@ -2,10 +2,11 @@ import "server-only";
 import { z } from "zod";
 import type { CheckoutFlags, PaymentControlData, ProviderStatus } from "../checkout-types";
 import { db, webDb } from "../db";
+import { isSandbox } from "../mode";
 import { lock, requireState } from "../domain/common";
 import { gateway, configuration, simulator, paymentSettings } from "./mp-config";
 import { paymentConnectionIdentity } from "./mercadopago";
-import { capabilities, stripeConfig, wallets } from "./stripe-config";
+import { capabilities, stripeConfig, stripeRelease, wallets } from "./stripe-config";
 
 const eventInput = z.object({
   session: z.uuid(), method: z.enum(["apple_pay","google_pay","link","brick"]).optional(),
@@ -44,6 +45,7 @@ export async function currentFlags() {
 export async function saveFlags(actor: string, raw: unknown) {
   const f = flagSchema.parse(raw);
   if (!f.brick) {
+    requireState(isSandbox(), "Mercado Pago debe permanecer activo en producción.");
     requireState(f.express && wallets.some(k => f[k]), "Mantén al menos un método disponible.");
     const { methods } = await capabilities(stripeConfig(true));
     requireState(methods.some(k => f[k]), "Activa y verifica una wallet antes de deshabilitar el Brick.");
@@ -63,7 +65,8 @@ async function providers(flags: CheckoutFlags, actor: string) {
   const d = await webDb();
   const [dates] = await d.query<{ stripe: string|null; mp: string|null; hook: string|null }>(
     `select (select max(checked_at) from stripe_attempts) stripe,
-    (select max(checked_at) from mp_attempts) mp, (select max(received_at) from stripe_webhook_audit) hook`);
+    (select max(checked_at) from mp_attempts) mp,
+    (select max(received_at) from stripe_webhook_audit where result='processed') hook`);
   const mpAudit = await (await db()).tx(async tx => {
     await tx.query("select set_config('pl.staff_id',$1,true)", [actor]);
     return tx.query<{ received_at: string; result: string }>("select received_at,result from mp_webhook_audit order by received_at desc limit 10");
@@ -105,8 +108,11 @@ async function providers(flags: CheckoutFlags, actor: string) {
         stripe.domain = cfg.domain + (result.verified ? " · registrado" : " · pendiente");
         stripe.connection = result.connected ? "Cuenta MX verificada" : "Cuenta no habilitada";
         try { stripeConfig(true); } catch { stripe.connection += " · activación pendiente"; return; }
+        const pilot = stripeRelease().mode === "pilot";
+        if (pilot) stripe.connection += " · piloto restringido de Apple Pay";
         const names = { apple_pay: "Apple Pay", google_pay: "Google Pay", link: "Link" };
-        stripe.methods = flags.express ? result.methods.filter(m=>flags[m]).map(m=>names[m]) : [];
+        stripe.methods = flags.express
+          ? result.methods.filter(m => flags[m] && (!pilot || m === "apple_pay")).map(m => names[m]) : [];
       } catch { if (stripe.configured) stripe.connection = "Sin conexión"; }
     })(),
   ]);
@@ -114,7 +120,7 @@ async function providers(flags: CheckoutFlags, actor: string) {
 }
 export async function paymentControl(actor: string): Promise<PaymentControlData> {
   const flags = await currentFlags(), d = await webDb();
-  const [health, [funnel], sales, reviews] = await Promise.all([
+  const [health, [funnel], sales, transactions, reviews] = await Promise.all([
     providers(flags,actor),
     d.query<PaymentControlData["funnel"]>(`
       with sessions as (
@@ -142,6 +148,24 @@ export async function paymentControl(actor: string): Promise<PaymentControlData>
       left join checkout_events e on e.order_id=o.id
       where o.channel='store' and o.paid_at>=now()-interval '30 days' and p.currency='MXN'
       group by 1,2,3 order by gross desc`),
+    d.query<PaymentControlData["transactions"][number]>(`
+      select o.number,o.paid_at as paid,
+        coalesce(p.provider,case when o.payment_gateway='simulator' then 'Simulador' else 'mercadopago' end) provider,
+        coalesce(p.method,'Sin detalle') method,p.amount gross,p.fee,p.net,p.refunded,
+        case when o.status='review' or s.error is not null or m.error is not null then 'Revisar'
+          when p.status='disputed' then 'En disputa'
+          when p.status='charged_back' then 'Contracargo'
+          when p.status='refunded' or (p.refunded>0 and p.refunded=p.amount) then 'Reembolso total'
+          when p.refunded>0 then 'Reembolso parcial'
+          when p.status<>'approved' then 'Revisar'
+          when p.fee is null or p.net is null then 'Desglose pendiente'
+          when p.credited_at is null or p.credited_at>now() then 'Saldo pendiente'
+          else 'Saldo disponible' end reconciliation
+      from orders o join payments p on p.id=o.settled_payment_id and p.order_id=o.id
+      left join stripe_attempts s on s.order_id=o.id and s.payment_id=p.id
+      left join mp_attempts m on m.order_id=o.id and m.payment_id=p.id
+      where o.channel='store' and o.paid_at is not null and p.currency='MXN'
+      order by o.paid_at desc,o.number desc limit 15`),
     d.query<PaymentControlData["reviews"][number]>(`
       select o.number::text as number,case when s.id is null then 'Mercado Pago' else 'Stripe' end provider,
         case when o.status='review' then 'Revisión de pago y disponibilidad'
@@ -153,5 +177,5 @@ export async function paymentControl(actor: string): Promise<PaymentControlData>
            (s.status in ('creating','processing','pending','rejected') or (m.order_id is not null and o.payment_status='processing'))))
       order by o.created_at desc limit 30`),
   ]);
-  return { flags, ...health, funnel, sales, reviews };
+  return { flags, brickRequired: !isSandbox(), ...health, funnel, sales, transactions, reviews };
 }

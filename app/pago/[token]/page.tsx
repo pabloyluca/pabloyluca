@@ -1,6 +1,8 @@
 import { notFound, redirect } from "next/navigation";
 import { LockKeyhole, Store, Truck } from "lucide-react";
 import { webDb } from "@/lib/db";
+import { getStaff } from "@/lib/auth";
+import { stripeAccess } from "@/lib/integrations/stripe-config";
 import { configuration, gateway } from "@/lib/integrations/mp-config";
 import { PaymentOptions } from "@/components/store/PaymentOptions";
 import { money } from "@/components/store/utils";
@@ -110,7 +112,7 @@ export default async function PaymentPage({ params }: { params: Promise<{ token:
             </form>
           ) : local || active ? (
             <PaymentOptions token={token} amount={order.total} local={local} credit={order.credit}
-              debit={order.debit} email={order.email} brick={order.brick} express={order.enabled_express}
+              debit={order.debit} email={order.email} brick={order.brick} express={order.enabled_express && await stripeAccess(getStaff)}
               publicKey={local ? "" : configuration(true, true).publicKey} />
           ) : <p>Cobros desactivados. Vuelve al menú.</p>}
           <p className="pl-secure"><LockKeyhole size={14} />Pago seguro y cifrado</p>

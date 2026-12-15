@@ -73,6 +73,7 @@ export function PaymentOptions({ token, amount, local, credit, debit, email, pub
       });
       element = elements.create("expressCheckout", {
         buttonHeight: 48,
+        paymentMethodOrder: ["apple_pay", "google_pay", "link"],
         layout: { maxColumns: 1, maxRows: 3, overflow: "never" },
         paymentMethods: {
           applePay: cfg.apple_pay ? "auto" : "never",
@@ -178,7 +179,7 @@ export function PaymentOptions({ token, amount, local, credit, debit, email, pub
           {busy && <p role="status">Confirma el pago en tu dispositivo.</p>}
           {canUseCard && (
             <>
-              {visible && <p className="pl-or">O paga con tarjeta</p>}
+              {visible && <p className="pl-or">O paga de otra forma</p>}
               <button className="pl-card-choice" type="button" disabled={busy}
                 onClick={() => {
                   if (locked.current) return;

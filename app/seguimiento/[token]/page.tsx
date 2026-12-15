@@ -1,5 +1,6 @@
 import { configuration, simulator } from "@/lib/integrations/mp-config";
-import { stripeConfig } from "@/lib/integrations/stripe-config";
+import { stripeAccess, stripeConfig } from "@/lib/integrations/stripe-config";
+import { getStaff } from "@/lib/auth";
 import { TrackingView } from "@/components/store/TrackingView";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
@@ -23,6 +24,6 @@ export default async function OrderPage({
   let publicKey: string | undefined;
   try { if (!simulator()) publicKey=configuration().publicKey; } catch { /* El recibo también funciona sin el SDK. */ }
   let expressKey: string | undefined;
-  try { expressKey = stripeConfig().publicKey; } catch { /* Seguimiento también sin wallets configuradas. */ }
+  try { if (await stripeAccess(getStaff)) expressKey = stripeConfig().publicKey; } catch { /* Seguimiento también sin wallets configuradas. */ }
   return <TrackingView token={token} publicKey={publicKey} expressKey={expressKey} />;
 }

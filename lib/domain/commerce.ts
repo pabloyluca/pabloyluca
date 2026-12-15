@@ -636,8 +636,13 @@ export async function applyPayment(raw: PaymentUpdate) {
         previous.order_id === o.id && (previous.provider === "stripe") === stripe,
         "La referencia del pago no coincide.",
       );
+      if (new Date(previous.updated_at) > new Date(v.updatedAt)) {
+        // Stripe usa la hora local de inicio de la consulta y una huella sin fecha.
+        // Deshacer también el INSERT del evento permite releer la misma huella.
+        requireState(!stripe, "Lectura de Stripe fuera de orden. Reintenta la conciliación.", 503);
+        return { status: o.status, stale: true };
+      }
       if (
-        new Date(previous.updated_at) > new Date(v.updatedAt) ||
         (["refunded", "charged_back"].includes(previous.status) &&
           !["refunded", "charged_back"].includes(v.status)) ||
         (["approved", "disputed"].includes(previous.status) &&

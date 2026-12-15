@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { RefreshCw, RotateCcw } from "lucide-react";
 import type { CheckoutFlags, PaymentControlData, ProviderStatus } from "@/lib/checkout-types";
 import { requestJson } from "../store/utils";
-import { formatNum, localStamp, money, Panel } from "./shared";
+import { formatNum, localStamp, money, orderNo, Panel } from "./shared";
 import styles from "./PaymentControl.module.css";
 
 const endpoint = "/api/admin/checkout";
@@ -37,7 +37,7 @@ function Provider({ name, status }: { name: string; status: ProviderStatus }) {
         <div><dt>Conexión</dt><dd>{status.connection}</dd></div>
         <div><dt>Dominio</dt><dd>{status.domain}</dd></div>
         <div><dt>Métodos</dt><dd>{status.methods.map(label).join(", ") || "Ninguno disponible"}</dd></div>
-        <div><dt>Último webhook</dt><dd>{stamp(status.webhook)}</dd></div>
+        <div><dt>{name === "Stripe" ? "Último webhook procesado" : "Último webhook"}</dt><dd>{stamp(status.webhook)}</dd></div>
         <div><dt>Última conciliación</dt><dd>{stamp(status.reconciliation)}</dd></div>
       </dl>
       {status.errors.length > 0 && (
@@ -59,6 +59,39 @@ function totals(rows: Sale[]) {
     fee: rows.some(row => row.fee === null) ? null : sum("fee"),
     net: rows.some(row => row.net === null) ? null : sum("net"),
   };
+}
+
+function Transactions({ rows }: { rows: PaymentControlData["transactions"] }) {
+  return (
+    <details className={styles.metrics}>
+      <summary>Transacciones web por folio</summary>
+      {rows.length ? (
+        <>
+          <p>Últimos 15 cobros en MXN. El saldo disponible en el proveedor puede tardar en llegar al banco.</p>
+          <div className="op-tablewrap" tabIndex={0} role="region" aria-label="Transacciones web por folio">
+            <table>
+              <thead>
+                <tr>
+                  {["Folio", "Proveedor", "Método", "Bruto", "Comisión", "Neto original", "Reembolsos", "Conciliación", "Fecha de pago"]
+                    .map(name => <th scope="col" key={name}>{name}</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map(row => (
+                  <tr key={row.number}>
+                    <th scope="row">{orderNo(row.number)}</th>
+                    <td>{label(row.provider)}</td><td>{label(row.method)}</td>
+                    <td>{money(row.gross)}</td><td>{money(row.fee)}</td><td>{money(row.net)}</td>
+                    <td>{money(row.refunded)}</td><td>{row.reconciliation}</td><td>{stamp(row.paid)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      ) : <p>Aún no hay cobros web registrados.</p>}
+    </details>
+  );
 }
 
 function Metrics({ data: { funnel, sales } }: { data: PaymentControlData }) {
@@ -197,7 +230,9 @@ export function PaymentControl({ catalogOnly }: { catalogOnly: boolean }) {
               <div className={styles.options}>
                 {fields.map(key => (
                   <label key={key}>
-                    <input type="checkbox" name={key} checked={draft[key]} onChange={event => {
+                    <input type="checkbox" name={key} checked={draft[key]} disabled={
+                      key === "brick" && data.brickRequired && draft.brick
+                    } onChange={event => {
                       setDraft({ ...draft, [key]: event.target.checked });
                       setNotice("");
                       setIssue("");
@@ -207,6 +242,7 @@ export function PaymentControl({ catalogOnly }: { catalogOnly: boolean }) {
                 ))}
               </div>
               <p>Apple Pay, Google Pay y Link requieren pago exprés activo, autorización del proveedor y un dispositivo compatible.</p>
+              {data.brickRequired && <p>En producción, Mercado Pago permanece activo para quienes pagan con tarjeta.</p>}
               {!draft.brick && <p className={styles.warning}>Sin el Brick, los clientes sin una opción exprés disponible podrían quedarse sin forma de pago.</p>}
               <div className={styles.actions}>
                 <button type="submit" className="op-primary" disabled={!dirty}>Guardar preferencias</button>
@@ -225,6 +261,7 @@ export function PaymentControl({ catalogOnly }: { catalogOnly: boolean }) {
       )}
       {issue && <p role="alert" className="op-error">{issue}</p>}
       {notice && <p role="status" className={styles.notice}>{notice}</p>}
+      {data && <Transactions rows={data.transactions} />}
       {data && <Metrics data={data} />}
     </Panel>
   );
